@@ -1,4 +1,4 @@
-# CLAUDE.md – Übergabe für Claude Code (Stand v0.1.12, 06.12.2026)
+# CLAUDE.md – Übergabe für Claude Code (Stand v0.1.13, 09.12.2026)
 
 Diese Datei liest Claude Code beim Start automatisch. Sie fasst alles zusammen, was
 für die Weiterarbeit am **PS-Vita-Port von Zelda: The Minish Cap** nötig ist.
@@ -172,7 +172,19 @@ Prüfregeln vor jeder Version:
   Neu: Datum/Uhrzeit, Bus-/GPU-Takt, Akku-Details beim Start; `[status]` alle 5 s
   (Bildgröße, Fallback-Grund, Akku, Takt); `[view]` bei Bildgrößenwechsel (nach 10 stabilen
   Frames); `[hitch]` für Bildabstände > 50 ms; `t=` Laufzeit in allen Statuszeilen;
-  `[fatal]`. Renderer unverändert.
+  `[fatal]`. Renderer unverändert. Eckanzeige „Leistungsanzeige“ (FPS, CPU ms/Bild, Akku).
+- 0.1.13: **Kreisfenster in der Weitsicht** (`port/port_ws_window.*`): Iris-Blende
+  (`sub_0801E1EC`) und Laternenlicht dunkler Räume (`sub_0801E160`, 24 Räume, z. B.
+  Deepwood 48/10, 33/03) schreiben WIN0H per HBlank-DMA (160 Zeilen, 8 Bit). Der Port merkt
+  sich Kreis + Kamera und rechnet ihn für das ganze Bild neu
+  (`virtuappu_mode1_ws_win0_override`, Zeilen-Tabelle {links, rechts}); Iris-Radius auf die
+  Bilddiagonale skaliert. Gilt nur, solange der DMA noch WIN0H füttert (`port_hdma_dest_overlaps`);
+  `sub_0801E104/E120/E1B8/E31C/E49C` und `DisableVBlankDMA` löschen ihn.
+  Blenden (Palette/Iris) und das Ausblenden vor einem Gebietswechsel zählen auf der Vita
+  nicht mehr als Übergang (vorher 266×160, beim Einzug nach Hyrule-Stadt ~2 s); nur
+  `reload_flags`/Scroll 5 und andere Substates fallen zurück.
+  Messung Affin-Raum Deepwood 48/20: läuft ohnehin 240×160, 1,4 ms (x86) ≈ Weitsicht-Feld → kein Handlungsbedarf.
+  Neue Host-Hooks: `TMC_LIST_DARK=1` (dunkle Räume), `TMC_IRIS_AT=frame` (Iris zu/auf).
 
 ## Offene Punkte (nächste Schritte)
 1. ~~Hyrule-Stadt~~ erledigt in 0.1.10 (auf der Vita noch von Mike zu bestätigen).
@@ -180,9 +192,10 @@ Prüfregeln vor jeder Version:
    rechts, halb unter der Beschreibungsleiste. Mit Mikes Spielstand auf dem Host nicht sichtbar.
 3. ~~Ansicht-Auswahl~~ erledigt in 0.1.10: Menü „Ansicht: GBA / Breitbild / Weitsicht“
    (ini-Schlüssel unverändert `widescreen`/`full_view`), frische Installation = Weitsicht.
-4. Kosmetik/Leistung: Iris- und andere GBA-Fenstereffekte erzwingen die normale Ansicht;
-   Raum-Scroll-Übergänge zeigen kurz 266×160; generischer Compositor (Affin-BG-Zeilen,
-   z. B. Deepwood 48/20) ist noch der langsame Pfad.
+4. ~~Iris/dunkle Räume, Blenden~~ erledigt in 0.1.13. Rest: echte Raum-Scrolls im Dungeon
+   (`reload_flags`) zeigen kurz 266×160 (auf dem Host nicht nachgestellt); andere
+   Fenstereffekte (Rechtecke, z. B. Tempel der Tropfen, Lichtstrahlen, Scroll 5) fallen weiter
+   zurück. Affin-Zeilen: gemessen, kein Engpass.
 5. Bekannt, nicht Vita-spezifisch: Teleport-Cheat nach Hyrule-Stadt im Prolog → weißer
    Bildschirm; `ResolveRomPtr … outside ROM` beim Übergang Hyrule-Stadt → Festival (harmlos);
    Räume 67/04 und 8a/02 stürzen nur per Debug-Warp ab.
