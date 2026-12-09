@@ -1329,11 +1329,12 @@ static Port3DSFullViewInputs Port_WidescreenFullViewInputs(void) {
     if (gMain.substate == GAMEMAIN_MINISHPORTAL) {
         inputs.unsupportedScene = 1;
     }
-    /* An iris fade on its own (cutscene scripts) is drawn for the wide frame
-     * (port_ws_window.c); only real room transitions still fall back. */
-    if (inputs.transitioning && gFadeControl.active && (gFadeControl.type & FADE_IRIS) &&
-        gRoomTransition.transitioningOut == 0 && gRoomTransition.field_0x4[1] == 0 &&
-        gRoomControls.reload_flags == 0 && gRoomControls.scrollAction != 5 &&
+    /* Fades (palette or iris, port_ws_window.c) and the fade-out before an
+     * area change keep the room on screen as it is: Full View stays. Only
+     * the reload itself (and the special scroll 5) falls back. Switching to
+     * 266x160 for every fade read as a zoom jump. */
+    if (inputs.transitioning && gRoomControls.reload_flags == 0 && gRoomControls.scrollAction != 5 &&
+        (gMain.substate == GAMEMAIN_UPDATE || gMain.substate == GAMEMAIN_CHANGEAREA) &&
         Port_WsWindow_WideCapable(gScreen.lcd.displayControl)) {
         inputs.transitioning = 0;
     }
