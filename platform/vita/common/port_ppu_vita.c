@@ -242,6 +242,7 @@ void Port_PPU_PresentFrame(void) {
 
     int w = sFrameWidth;
     int h = sFrameHeight;
+    TmcDiag_View(w, h, (int)Port_Widescreen_3DSFallbackReason());
 #ifndef __vita__
     if (getenv("TMC_VIEW_LOG")) {
         /* Test host: what the Vita presenter would do with this frame. */

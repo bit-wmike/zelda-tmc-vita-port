@@ -19,7 +19,7 @@ Lizenz: GPL-3.0 wie die Vorlagen. **Kein ROM enthalten.**
 3. Starten. Die Sprache stellst du im Dateiauswahl-Bildschirm unter „Language“ ein.
 
 Im selben Ordner liegen danach `tmcvita.ini` (Einstellungen), der Spielstand
-(`tmc_eu.sav`, kompatibel mit mGBA/VBA) und `log.txt` (bei Problemen bitte mitschicken).
+(`tmc_eu.sav`, kompatibel mit mGBA/VBA) und `minishcap-log.txt` (bei Problemen bitte mitschicken).
 
 ## Steuerung
 
@@ -118,10 +118,16 @@ kein fremdes Artwork im Repo landet. Fehlt er, nimmt der Build die Platzhalter a
 
 ## Log
 
-`ux0:data/tmc/log.txt` (vorheriger Start: `log_prev.txt`) enthält Version, Firmware,
-Modell, Speicher, Einstellungen, alle 5 Sekunden `[perf]` (FPS, Ruckler, Zeiten für
-Logik/Bildaufbau/Ausgabe, Audio) sowie Szenen- und Menü-Ereignisse. Bei Problemen
-bitte beide Dateien mitschicken.
+`ux0:data/tmc/minishcap-log.txt` (vorheriger Start: `minishcap-log_prev.txt`; die alten
+`log.txt`/`log_prev.txt` bis 0.1.11 werden beim Start gelöscht) enthält:
+- Start: Version, Datum/Uhrzeit, Firmware, Modell, Takt (CPU/Bus/GPU), Akku
+  (Stand, Laden, Temperatur, Restzeit), freier Speicher, Einstellungen, ROM.
+- Alle 5 Sekunden `[perf]` (FPS, langsame Bilder, Ruckler, Zeiten für
+  Logik/Bildaufbau/Ausgabe, Audio, Speicher), `[status]` (Bildgröße, Weitsicht-Fallback,
+  Akku, Takt) und `[state]` (Gebiet/Raum/Position/Herzen).
+- Sofort: Szenenwechsel `[scene]`, Wechsel der Bildgröße `[view]`, einzelne Ruckler über
+  50 ms `[hitch]` (höchstens 5 je 5 s), Menü-/Cheat-Aktionen, Fehler `[fatal]`.
+Bei Problemen bitte beide Dateien mitschicken.
 
 ## Bekannte Einschränkungen
 

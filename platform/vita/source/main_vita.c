@@ -3,7 +3,7 @@
  *
  * Data folder: ux0:data/tmc/
  *   - put your own Minish Cap ROM there (any *.gba name; USA or Europe)
- *   - settings (tmcvita.ini), saves (tmc_eu.sav / tmc.sav) and log.txt live
+ *   - settings (tmcvita.ini), saves (tmc_eu.sav / tmc.sav) and minishcap-log.txt live
  *     there too, so saves are ordinary mGBA-compatible .sav files.
  */
 #include "platform_3ds.h"
@@ -99,9 +99,12 @@ int main(int argc, char** argv) {
     chdir(APP_DIR);
     /* Keep the previous run's log: after a crash the next start would
      * otherwise overwrite the evidence. */
+    remove(APP_DIR "/minishcap-log_prev.txt");
+    rename(APP_DIR "/minishcap-log.txt", APP_DIR "/minishcap-log_prev.txt");
+    /* Up to 0.1.11 the log was log.txt; drop it so only one name remains. */
+    remove(APP_DIR "/log.txt");
     remove(APP_DIR "/log_prev.txt");
-    rename(APP_DIR "/log.txt", APP_DIR "/log_prev.txt");
-    TmcVitaSys_OpenLog(APP_DIR "/log.txt");
+    TmcVitaSys_OpenLog(APP_DIR "/minishcap-log.txt");
     TmcSys_Log("The Minish Cap Vita " TMC_PORT_VERSION "\n");
     TmcDiag_LogSystemInfo();
     extern void TmcVita_CheckGthreads(void);

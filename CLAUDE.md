@@ -1,4 +1,4 @@
-# CLAUDE.md – Übergabe für Claude Code (Stand v0.1.11, 04.11.2026)
+# CLAUDE.md – Übergabe für Claude Code (Stand v0.1.12, 06.12.2026)
 
 Diese Datei liest Claude Code beim Start automatisch. Sie fasst alles zusammen, was
 für die Weiterarbeit am **PS-Vita-Port von Zelda: The Minish Cap** nötig ist.
@@ -8,7 +8,7 @@ für die Weiterarbeit am **PS-Vita-Port von Zelda: The Minish Cap** nötig ist.
   Einschätzung sind erwünscht. Sparsam mit Tokens; bei Hintergrundarbeit erst melden,
   wenn sie fertig ist.
 - Claude schreibt den Code (80–100 %). Mike testet auf seiner **PS Vita Slim PCH-2016
-  (HENkaku)** und schickt `ux0:data/tmc/log.txt` (+ `log_prev.txt`), Screenshots,
+  (HENkaku)** und schickt `ux0:data/tmc/minishcap-log.txt` (+ `minishcap-log_prev.txt`), Screenshots,
   Spielstand (`tmc_eu.sav`) und Quick-States (`ux0:data/tmc/dumps/`).
 - Mike nutzt Linux (Raspberry Pi 5), kein Windows.
 - Wenn Mike „Breitbild“ sagt, meint er fast immer die **Weitsicht** (Full View, bis 400×240).
@@ -167,6 +167,12 @@ Prüfregeln vor jeder Version:
   Malen 14–34 M → 1,4–4,5 M Instr. (x86), 266 Overlay-Dumps byteweise gleich. Noch direkt:
   `DrawUnrevealedRegions` (3,2 M), Dungeon-Leinwand, alles Animierte. Neue Hooks:
   `TMC_OVERLAY_SEQ` Schritt `z:±1` (Zoom), `TMC_OVERLAY_EVERY=n`.
+
+- 0.1.12: Log heißt `minishcap-log.txt` (+ `_prev`), alte `log.txt` werden gelöscht.
+  Neu: Datum/Uhrzeit, Bus-/GPU-Takt, Akku-Details beim Start; `[status]` alle 5 s
+  (Bildgröße, Fallback-Grund, Akku, Takt); `[view]` bei Bildgrößenwechsel (nach 10 stabilen
+  Frames); `[hitch]` für Bildabstände > 50 ms; `t=` Laufzeit in allen Statuszeilen;
+  `[fatal]`. Renderer unverändert.
 
 ## Offene Punkte (nächste Schritte)
 1. ~~Hyrule-Stadt~~ erledigt in 0.1.10 (auf der Vita noch von Mike zu bestätigen).

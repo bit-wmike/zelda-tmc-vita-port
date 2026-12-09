@@ -8,7 +8,7 @@ and runs as native ARM code on the Vita.
 (Europe or USA). No extracted Nintendo graphics, text or audio are distributed here.
 
 > **Status: early development (0.1.x).** Tested on a PS Vita Slim (PCH-2000) with
-> HENkaku. Expect bugs; please report them with your `log.txt` (see below).
+> HENkaku. Expect bugs; please report them with your `minishcap-log.txt` (see below).
 
 *Deutsche Anleitung: [platform/vita/README.md](platform/vita/README.md)*
 
@@ -43,7 +43,7 @@ and runs as native ARM code on the Vita.
 3. Start the game. Choose the language on the file select screen ("Language").
 
 `ux0:data/tmc/` also holds your settings (`tmcvita.ini`), your save (`tmc_eu.sav`
-or `tmc.sav`) and the diagnostic logs `log.txt` / `log_prev.txt` (previous run).
+or `tmc.sav`) and the diagnostic logs `minishcap-log.txt` / `minishcap-log_prev.txt` (previous run).
 
 ## Controls
 

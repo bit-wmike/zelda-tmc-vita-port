@@ -1,10 +1,13 @@
 /*
- * Diagnostics written to log.txt so a test run on real hardware can be
- * evaluated afterwards without a debugger:
- *  - start-up info (version, firmware, model, memory, settings, ROM)
+ * Diagnostics written to minishcap-log.txt so a test run on real hardware can
+ * be evaluated afterwards without a debugger:
+ *  - start-up info (version, date/time, firmware, model, clocks, battery,
+ *    memory, settings, ROM)
  *  - every 5 s: frame rate and per-stage frame timings, audio render cost and
- *    underruns, free memory, game task / area / room / player position
- *  - every area/room change and every menu/cheat action as it happens
+ *    underruns, free memory, battery/clock, picture size, game task / area /
+ *    room / player position
+ *  - as it happens: area/room changes, picture size / Full View fallback
+ *    changes, hitches (single frames > 50 ms), menu/cheat actions
  * The last lines before a crash therefore say where and in what state the
  * game was.
  */
@@ -42,6 +45,18 @@ static volatile uint64_t sAudioRenderSumUs;
 
 static int sLastTask = -1, sLastArea = -1, sLastRoom = -1;
 static uint32_t sTotalFrames;
+static uint64_t sStartUs;
+
+/* picture size: changes are logged once they held for VIEW_SETTLE frames, so
+ * scroll transitions (a few frames of 266x160) give one line, not dozens */
+#define VIEW_SETTLE 10
+static int sViewW, sViewH, sViewReason = -1;      /* last logged */
+static int sCandW, sCandH, sCandReason, sCandFrames; /* pending */
+static uint32_t sViewChanges;                       /* per report */
+
+/* hitches: frame gaps > HITCH_US, logged singly up to 5 per report interval */
+#define HITCH_US 50000u
+static uint32_t sHitches, sHitchesLogged;
 
 void TmcDiag_Logf(const char* fmt, ...) {
     char line[320];
@@ -67,17 +82,44 @@ void TmcDiag_AudioBuffer(uint64_t renderUs, bool underrun) {
     if (underrun) sAudioUnderruns++;
 }
 
+static double Elapsed(void) { return sStartUs ? (double)(TmcSys_TimeUs() - sStartUs) / 1e6 : 0.0; }
+
 static void LogGameState(const char* tag) {
-    TmcDiag_Logf("[%s] frame=%u task=%d area=%02x room=%02x pos=%d,%d hp=%d/%d\n", tag, sTotalFrames,
-                 (int)gMain.task, (unsigned)gRoomControls.area, (unsigned)gRoomControls.room,
+    TmcDiag_Logf("[%s] t=%.1fs frame=%u task=%d area=%02x room=%02x pos=%d,%d hp=%d/%d\n", tag, Elapsed(),
+                 sTotalFrames, (int)gMain.task, (unsigned)gRoomControls.area, (unsigned)gRoomControls.room,
                  gMain.task == TASK_GAME ? (int)(gPlayerEntity.base.x.HALF.HI - gRoomControls.origin_x) : 0,
                  gMain.task == TASK_GAME ? (int)(gPlayerEntity.base.y.HALF.HI - gRoomControls.origin_y) : 0,
                  (int)gSave.stats.health, (int)gSave.stats.maxHealth);
 }
 
+void TmcDiag_View(int width, int height, int fallbackReason) {
+    if (width == sViewW && height == sViewH && fallbackReason == sViewReason) {
+        sCandFrames = 0;
+        return;
+    }
+    if (width != sCandW || height != sCandH || fallbackReason != sCandReason || sCandFrames == 0) {
+        sCandW = width;
+        sCandH = height;
+        sCandReason = fallbackReason;
+        sCandFrames = 1;
+        if (sViewReason >= 0) return; /* first frame: log at once */
+    } else if (++sCandFrames < VIEW_SETTLE) {
+        return;
+    }
+    TmcDiag_Logf("[view] t=%.1fs frame=%u %dx%d -> %dx%d fallback=%d area=%02x room=%02x\n", Elapsed(), sTotalFrames,
+                 sViewW, sViewH, width, height, fallbackReason, (unsigned)gRoomControls.area,
+                 (unsigned)gRoomControls.room);
+    sViewW = width;
+    sViewH = height;
+    sViewReason = fallbackReason;
+    sCandFrames = 0;
+    ++sViewChanges;
+}
+
 void TmcDiag_FrameDone(void) {
     const uint64_t now = TmcSys_TimeUs();
     ++sTotalFrames;
+    if (sStartUs == 0) sStartUs = now;
     if (sReportStart == 0) sReportStart = now;
     if (sLastFrameUs) {
         const uint64_t dt = now - sLastFrameUs;
@@ -85,6 +127,15 @@ void TmcDiag_FrameDone(void) {
         /* "slow" = longer than one display refresh plus margin (two in 30 fps mode). */
         if (dt > (Port_Config_VitaHalfRate() ? 37000u : 20000u)) ++sSlowFrames;
         if (dt > sMaxInterval) sMaxInterval = (uint32_t)dt;
+        if (dt > HITCH_US) {
+            ++sHitches;
+            if (sHitchesLogged < 5) {
+                ++sHitchesLogged;
+                TmcDiag_Logf("[hitch] t=%.1fs frame=%u gap=%.1fms task=%d area=%02x room=%02x view=%dx%d\n",
+                             Elapsed(), sTotalFrames, dt / 1000.0, (int)gMain.task, (unsigned)gRoomControls.area,
+                             (unsigned)gRoomControls.room, sViewW, sViewH);
+            }
+        }
     }
     sLastFrameUs = now;
     ++sFrames;
@@ -102,9 +153,9 @@ void TmcDiag_FrameDone(void) {
 
     if (now - sReportStart < REPORT_INTERVAL_US) return;
     const double secs = (double)(now - sReportStart) / 1e6;
-    char line[320];
-    int n = snprintf(line, sizeof(line), "[perf] fps=%.1f slow=%u maxgap=%.1fms", sFrames / secs, sSlowFrames,
-                     sMaxInterval / 1000.0);
+    char line[400];
+    int n = snprintf(line, sizeof(line), "[perf] t=%.1fs fps=%.1f slow=%u hitches=%u maxgap=%.1fms", Elapsed(),
+                     sFrames / secs, sSlowFrames, sHitches, sMaxInterval / 1000.0);
     for (int i = 0; i < TMC_DIAG_STAGE_COUNT; ++i) {
         const Stat* s = &sStage[i];
         if (s->count && n < (int)sizeof(line))
@@ -122,11 +173,14 @@ void TmcDiag_FrameDone(void) {
                       sAudioUnderruns);
     if (n < (int)sizeof(line)) n += snprintf(line + n, sizeof(line) - n, " mem=%s\n", TmcDiag_MemoryText());
     TmcSys_Log(line);
+    TmcDiag_Logf("[status] view=%dx%d fallback=%d viewchanges=%u %s\n", sViewW, sViewH, sViewReason, sViewChanges,
+                 TmcDiag_PlatformText());
     LogGameState("state");
 
     memset(sStage, 0, sizeof(sStage));
     sReportStart = now;
     sFrames = sSlowFrames = sMaxInterval = 0;
+    sHitches = sHitchesLogged = sViewChanges = 0;
     sAudioBuffers = sAudioUnderruns = sAudioRenderMaxUs = 0;
     sAudioRenderSumUs = 0;
 }

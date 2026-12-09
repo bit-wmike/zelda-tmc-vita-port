@@ -129,6 +129,7 @@ void TmcSys_Log(const char* text) {
 extern void TmcVitaVideo_ShowMessage(const char* title, const char* message);
 
 void TmcSys_Fatal(const char* title, const char* message) {
+    TmcSys_Log("[fatal] ");
     TmcSys_Log(title);
     TmcSys_Log("\n");
     TmcSys_Log(message);

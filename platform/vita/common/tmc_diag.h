@@ -23,6 +23,11 @@ void TmcDiag_AudioBuffer(uint64_t renderUs, bool underrun);
 /* Platform: one-shot start-up information and a short free-memory string. */
 void TmcDiag_LogSystemInfo(void);
 const char* TmcDiag_MemoryText(void);
+/* Platform: short live status for the 5 s report (battery, clock, ...). */
+const char* TmcDiag_PlatformText(void);
+/* Rendered picture of this frame (before the presenter scales it) and the
+ * Full View fallback reason; changes are logged. */
+void TmcDiag_View(int width, int height, int fallbackReason);
 
 #ifdef __cplusplus
 }
