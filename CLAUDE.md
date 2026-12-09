@@ -1,4 +1,4 @@
-# CLAUDE.md – Übergabe für Claude Code (Stand v0.1.13, 09.12.2026)
+# CLAUDE.md – Übergabe für Claude Code (Stand v0.1.14, 09.12.2026)
 
 Diese Datei liest Claude Code beim Start automatisch. Sie fasst alles zusammen, was
 für die Weiterarbeit am **PS-Vita-Port von Zelda: The Minish Cap** nötig ist.
@@ -185,6 +185,18 @@ Prüfregeln vor jeder Version:
   `reload_flags`/Scroll 5 und andere Substates fallen zurück.
   Messung Affin-Raum Deepwood 48/20: läuft ohnehin 240×160, 1,4 ms (x86) ≈ Weitsicht-Feld → kein Handlungsbedarf.
   Neue Host-Hooks: `TMC_LIST_DARK=1` (dunkle Räume), `TMC_IRIS_AT=frame` (Iris zu/auf).
+- 0.1.14: **Rechteck-Fenster** in der Weitsicht (`virtuappu_mode1_ws_win_rect_override`):
+  statische WIN0/WIN1 werden aufs Bild erweitert (Kante 240/160 → Bildrand); Tempel der
+  Tropfen, großer Gorone, Lichttür melden das ungekürzte Rechteck (`Port_WsWindow_Rect`,
+  gilt solange WINxH/V noch die damals geschriebenen Werte haben). Nur Zeilen-DMA-Formen außer
+  den Kreisen fallen noch zurück. Tempel-Räume 60/00, 02, 03, 0b jetzt Weitsicht.
+  **Raum-Scroll in der Weitsicht:** `sWsScroll` (Schnappschuss des alten Raums) auf 54×34
+  Kacheln vergrößert; zwischen zwei Räumen mit gleicher Weitsicht-Größe bleibt 400×240
+  (`keepFullView`, Endpunkt mit `GameplayViewHeight`, Modus wird über den Raumwechsel
+  getragen), sonst wie bisher 266×160. Geprüft: 3/3↔3/4 (hoch/runter), Dorf 1/0→1/1 (rechts).
+  Bekannt (alt, jetzt kleiner): beim Scroll aus dem Minish-Dorf 1/0→1/1 zeigt der alte
+  Raum einige Bilder lang Kacheln des neuen Kachelsatzes.
+  `TMC_LIST_ROOMS` zeigt auch die Kartenposition (Nachbarräume finden).
 
 ## Offene Punkte (nächste Schritte)
 1. ~~Hyrule-Stadt~~ erledigt in 0.1.10 (auf der Vita noch von Mike zu bestätigen).
@@ -192,10 +204,10 @@ Prüfregeln vor jeder Version:
    rechts, halb unter der Beschreibungsleiste. Mit Mikes Spielstand auf dem Host nicht sichtbar.
 3. ~~Ansicht-Auswahl~~ erledigt in 0.1.10: Menü „Ansicht: GBA / Breitbild / Weitsicht“
    (ini-Schlüssel unverändert `widescreen`/`full_view`), frische Installation = Weitsicht.
-4. ~~Iris/dunkle Räume, Blenden~~ erledigt in 0.1.13. Rest: echte Raum-Scrolls im Dungeon
-   (`reload_flags`) zeigen kurz 266×160 (auf dem Host nicht nachgestellt); andere
-   Fenstereffekte (Rechtecke, z. B. Tempel der Tropfen, Lichtstrahlen, Scroll 5) fallen weiter
-   zurück. Affin-Zeilen: gemessen, kein Engpass.
+4. ~~Iris/dunkle Räume, Blenden~~ (0.1.13), ~~Rechteck-Fenster, Raum-Scroll~~ (0.1.14).
+   Rest: Scroll zwischen Räumen verschiedener Weitsicht-Größe zeigt weiter 266×160;
+   Zeilen-DMA-Fensterformen (`sub_0801E31C/E49C/E64C`) und Scroll 5 fallen zurück;
+   Dorf-Scroll-Kacheln (s. 0.1.14). Affin-Zeilen: gemessen, kein Engpass.
 5. Bekannt, nicht Vita-spezifisch: Teleport-Cheat nach Hyrule-Stadt im Prolog → weißer
    Bildschirm; `ResolveRomPtr … outside ROM` beim Übergang Hyrule-Stadt → Festival (harmlos);
    Räume 67/04 und 8a/02 stürzen nur per Debug-Warp ab.

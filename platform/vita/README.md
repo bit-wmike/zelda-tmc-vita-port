@@ -133,8 +133,10 @@ Bei Problemen bitte beide Dateien mitschicken.
 
 - **Weitsicht:** zeigt den ganzen Raum, höchstens 400×240, überall mit demselben Zoom.
   Räume kleiner als 400×240 (Häuser, viele Dungeon-Räume) erscheinen mit schwarzem Rand.
-  Dunkle Räume (Laterne), Iris- und Farbblenden bleiben in der Weitsicht. Nur während ein
-  Raum neu geladen wird, ist kurz der normale Ausschnitt (266×160) zu sehen, ohne Zoomsprung.
+  Dunkle Räume (Laterne), Iris- und Farbblenden, Fenstereffekte (z. B. Tempel der Tropfen)
+  und das Scrollen in einen gleich großen Nachbarraum bleiben in der Weitsicht. Nur beim
+  Wechsel in einen anders großen Raum ist kurz der normale Ausschnitt (266×160) zu sehen,
+  ohne Zoomsprung.
 - **Bildrate:** Das Spieltempo bleibt immer gleich. Braucht ein Bild länger als 1/60 s,
   wird das nächste nur berechnet, aber nicht gezeichnet (im Log `catchup=`), statt das
   Spiel zu verlangsamen. Wer lieber gleichmäßige 30 FPS hat: **„Bildrate 30 (konstant)“**.

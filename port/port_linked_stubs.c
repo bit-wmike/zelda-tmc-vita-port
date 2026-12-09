@@ -1027,20 +1027,50 @@ static u16 sWsShadowBG2[MODE1_WS_SHADOW_ROWS * MODE1_WS_SHADOW_COLS];
 /* Retain only the outgoing viewport before LoadRoomGfx replaces its maps.
  * This is tile data, not a frozen image: the current palettes/animations still
  * apply. Both the native screenblock and reveal use the same world sampler. */
+static Port3DSFullViewMode Port_WidescreenGameplayMode(void);
+static inline int Port_WidescreenFullViewW(void);
+static inline int Port_WidescreenFullViewH(void);
+#ifdef TMC_VITA
+/* Full View: the outgoing 400x240 viewport plus a tile of margin. */
+enum { WS_SCROLL_COLS = 54, WS_SCROLL_ROWS = 34 };
+#else
 enum { WS_SCROLL_COLS = 36, WS_SCROLL_ROWS = 24 };
+#endif
 static struct {
     int valid, area, room, direction;
+    int keepFullView; /* Vita: both rooms show the same Full View size */
     int startX, startY, tileX, tileY;
     u16 tiles[2][WS_SCROLL_ROWS][WS_SCROLL_COLS];
 } sWsScroll;
 
 void Port_Widescreen_BeginScroll(unsigned room, unsigned direction) {
     sWsScroll.valid = 0;
+    sWsScroll.keepFullView = 0;
     const int width = Port_Widescreen_GameplayViewWidth();
-    if (width <= 240 || width > 266 || direction > 3 || gRoomControls.scrollAction > 1 || gArea.unk_0c_0 ||
+#ifdef TMC_VITA
+    const int maxWidth = 400;
+#else
+    const int maxWidth = 266;
+#endif
+    if (width <= 240 || width > maxWidth || direction > 3 || gRoomControls.scrollAction > 1 || gArea.unk_0c_0 ||
         (gRoomControls.scroll_flags & 1) || room >= MAX_ROOMS || gArea.roomResInfos[room].pixel_width <= 240 ||
         gArea.roomResInfos[room].pixel_height < 160 || gRoomControls.height < 160)
         return;
+#ifdef TMC_VITA
+    if (width > 266) {
+        /* Full View scroll: only when the next room gets the same view size
+         * (else the established 266x160 scroll as before). */
+        int nextW = gArea.roomResInfos[room].pixel_width, nextH = gArea.roomResInfos[room].pixel_height;
+        if (nextW > 400) nextW = 400;
+        if (nextH > 240) nextH = 240;
+        nextW &= ~7;
+        nextH &= ~7;
+        if (Port_WidescreenGameplayMode() != PORT_3DS_FULL_VIEW_OUTDOOR_1X || nextW != Port_WidescreenFullViewW() ||
+            nextH != Port_WidescreenFullViewH())
+            return;
+        sWsScroll.keepFullView = 1;
+    }
+#endif
     sWsScroll.valid = 1;
     sWsScroll.area = gRoomControls.area;
     sWsScroll.room = room;
@@ -1080,7 +1110,7 @@ int Port_Widescreen_AdvanceScroll(void) {
     int duration = 40;
     switch (sWsScroll.direction) {
         case 0:
-            endY = gRoomControls.origin_y + gRoomControls.height - 160;
+            endY = gRoomControls.origin_y + gRoomControls.height - Port_Widescreen_GameplayViewHeight();
             break;
         case 1:
             endX = gRoomControls.origin_x;
@@ -1328,6 +1358,11 @@ static Port3DSFullViewInputs Port_WidescreenFullViewInputs(void) {
     }
     if (gMain.substate == GAMEMAIN_MINISHPORTAL) {
         inputs.unsupportedScene = 1;
+    }
+    /* Room-to-room scroll between two rooms of the same Full View size: the
+     * outgoing room is kept as tile data (sWsScroll), Full View stays. */
+    if (inputs.transitioning && sWsScroll.keepFullView && Port_WidescreenScrollActive()) {
+        inputs.transitioning = 0;
     }
     /* Fades (palette or iris, port_ws_window.c) and the fade-out before an
      * area change keep the room on screen as it is: Full View stays. Only
@@ -2042,6 +2077,9 @@ void Port_Widescreen_UpdateShadows(void) {
     }
     if (sWsGameplayRoomKey != roomKey) {
         sWsGameplayRoomKey = roomKey;
+#ifdef TMC_VITA
+        if (!(sWsScroll.keepFullView && Port_WidescreenScrollActive()))
+#endif
         sWsGameplayMode = PORT_3DS_FULL_VIEW_FALLBACK;
         sWsProducerPendingRoomKey = 0xffffffffu;
         sWsProducerPendingMode = PORT_3DS_FULL_VIEW_FALLBACK;
