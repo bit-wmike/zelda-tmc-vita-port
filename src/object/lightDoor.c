@@ -4,6 +4,9 @@
  *
  * @brief Light Door object
  */
+#ifdef TMC_VITA
+#include "port_ws_window.h"
+#endif
 #include "object.h"
 #include "asm.h"
 #include "flags.h"
@@ -79,6 +82,12 @@ void LightDoor_Action2(LightDoorEntity* this) {
         tmp = gRoomControls.scroll_y;
         tmp2 = tmp2 - tmp;
         gScreen.controls.window0VerticalDimensions = (((tmp2 - 0x18) & 0xff) << 8) | ((tmp2 + 0x18) & 0xff);
+#ifdef TMC_VITA
+        Port_WsWindow_Rect(0, (s32)(super->x.HALF.HI - gRoomControls.scroll_x) - 0x18,
+                           (s32)(super->x.HALF.HI - gRoomControls.scroll_x) + 0x18,
+                           (s32)(super->y.HALF.HI - gRoomControls.scroll_y) - 0x18,
+                           (s32)(super->y.HALF.HI - gRoomControls.scroll_y) + 0x18);
+#endif
     }
 }
 

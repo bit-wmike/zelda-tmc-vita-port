@@ -110,7 +110,7 @@ void TmcPlatform_FrameHook(void) {
             const RoomHeader* h = gAreaRoomHeaders[area];
             if (!h) continue;
             for (int room = 0; room < 64 && h[room].map_x != 0xffff; ++room)
-                fprintf(stderr, "[room] %02x %02x %ux%u\n", area, room, h[room].pixel_width, h[room].pixel_height);
+                fprintf(stderr, "[room] %02x %02x %ux%u at %u,%u\n", area, room, h[room].pixel_width, h[room].pixel_height, h[room].map_x, h[room].map_y);
         }
     }
     if (getenv("TMC_LIST_DARK") && sFrame == 120) {

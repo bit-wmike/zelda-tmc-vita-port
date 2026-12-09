@@ -4,6 +4,9 @@
  *
  * @brief Various managers in Temple of Droplets, e.g. Light rays
  */
+#ifdef TMC_VITA
+#include "port_ws_window.h"
+#endif
 #include "manager/templeOfDropletsManager.h"
 #include "enemy.h"
 #include "flags.h"
@@ -541,6 +544,10 @@ void sub_0805A94C(TempleOfDropletsManager* this) {
     if (tmp2 > DISPLAY_HEIGHT)
         tmp2 = DISPLAY_HEIGHT;
     gScreen.controls.window1VerticalDimensions = (tmp1 << 8 | tmp2);
+#ifdef TMC_VITA
+    Port_WsWindow_Rect(1, -(s16)gScreen.bg3.xOffset, -(s16)gScreen.bg3.xOffset + 0x100, -(s16)gScreen.bg3.yOffset,
+                       -(s16)gScreen.bg3.yOffset + 0x100);
+#endif
 }
 
 void sub_0805A9CC(TempleOfDropletsManager* this) {
@@ -563,6 +570,9 @@ void sub_0805A9CC(TempleOfDropletsManager* this) {
     tmp3 = (&gBG3Buffer[((tmp1 / 0x40) << 8)]);
     gScreen.bg3.subTileMap = (u32*)tmp3;
     gScreen.controls.window1VerticalDimensions = DISPLAY_HEIGHT;
+#ifdef TMC_VITA
+    Port_WsWindow_Rect(1, -(s16)gScreen.bg3.xOffset, -(s16)gScreen.bg3.xOffset + 0x100, 0, 0x7fff);
+#endif
     if (this->unk_28 == tmp3)
         return;
     this->unk_28 = tmp3;

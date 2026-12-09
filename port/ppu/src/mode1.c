@@ -53,6 +53,8 @@ const uint8_t* virtuappu_mode1_ws_alt_vram[MODE1_WS_ALT_MAX] = { NULL };
 const uint16_t* virtuappu_mode1_ws_alt_bg_palette[MODE1_WS_ALT_MAX] = { NULL };
 bool virtuappu_mode1_ws_win0_override = false;
 uint16_t virtuappu_mode1_ws_win0_lines[MODE1_GBA_HEIGHT][2];
+bool virtuappu_mode1_ws_win_rect_override[2] = { false, false };
+uint16_t virtuappu_mode1_ws_win_rect[2][4];
 bool virtuappu_mode1_bg3_hdma_native_bounds = false;
 bool virtuappu_mode1_bg3_hdma_extend = false;
 bool virtuappu_mode1_bg3_repeat = false;
@@ -2053,6 +2055,18 @@ void virtuappu_mode1_composite_line(int line, uint32_t bg_layers[MODE1_GBA_BG_CO
 
     (void)bg_priority;
 
+    if (virtuappu_mode1_ws_win_rect_override[0]) {
+        win0_left = virtuappu_mode1_ws_win_rect[0][0];
+        win0_right = virtuappu_mode1_ws_win_rect[0][1];
+        win0_top = virtuappu_mode1_ws_win_rect[0][2];
+        win0_bottom = virtuappu_mode1_ws_win_rect[0][3];
+    }
+    if (virtuappu_mode1_ws_win_rect_override[1]) {
+        win1_left = virtuappu_mode1_ws_win_rect[1][0];
+        win1_right = virtuappu_mode1_ws_win_rect[1][1];
+        win1_top = virtuappu_mode1_ws_win_rect[1][2];
+        win1_bottom = virtuappu_mode1_ws_win_rect[1][3];
+    }
     if (virtuappu_mode1_ws_win0_override && line >= 0 && line < MODE1_GBA_HEIGHT) {
         win0_left = virtuappu_mode1_ws_win0_lines[line][0];
         win0_right = virtuappu_mode1_ws_win0_lines[line][1];

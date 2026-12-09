@@ -4,6 +4,9 @@
  *
  * @brief BigGoron NPC
  */
+#ifdef TMC_VITA
+#include "port_ws_window.h"
+#endif
 #include "npc/bigGoron.h"
 #include "hitbox.h"
 #include "item.h"
@@ -152,6 +155,10 @@ static void sub_0806D02C(Entity* this) {
     tmp1 = min(max(0, tmp1), DISPLAY_HEIGHT);
     tmp2 = min(max(0, tmp2), DISPLAY_HEIGHT);
     gScreen.controls.window1VerticalDimensions = (tmp1 << 8) | tmp2;
+#ifdef TMC_VITA
+    Port_WsWindow_Rect(1, -(s16)gScreen.bg1.xOffset, -(s16)gScreen.bg1.xOffset + 0x100, -(s16)gScreen.bg1.yOffset,
+                       -(s16)gScreen.bg1.yOffset + 0x100);
+#endif
 }
 
 void sub_0806D0B0(Entity* this) {

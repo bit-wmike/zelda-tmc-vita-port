@@ -4,6 +4,7 @@
 #include "cpu/mode1.h"
 #include "port_hdma.h"
 #include "room.h"
+#include "screen.h"
 
 #include <math.h>
 #include <string.h>
@@ -41,10 +42,75 @@ void Port_WsWindow_Clear(void) {
     sCircle.valid = 0;
 }
 
+static struct {
+    s32 l, r, t, b;
+    s32 scrollX, scrollY;
+    u16 regH, regV; /* WINxH/WINxV as the game wrote them with this rect */
+    int valid;
+} sRect[2];
+
+void Port_WsWindow_Rect(int win, s32 left, s32 right, s32 top, s32 bottom) {
+    if (win < 0 || win > 1) return;
+    sRect[win].l = left;
+    sRect[win].r = right;
+    sRect[win].t = top;
+    sRect[win].b = bottom;
+    sRect[win].scrollX = gRoomControls.scroll_x;
+    sRect[win].scrollY = gRoomControls.scroll_y;
+    sRect[win].regH = win ? gScreen.controls.window1HorizontalDimensions : gScreen.controls.window0HorizontalDimensions;
+    sRect[win].regV = win ? gScreen.controls.window1VerticalDimensions : gScreen.controls.window0VerticalDimensions;
+    sRect[win].valid = 1;
+}
+
+static u16 IoReg(unsigned off) {
+    return (u16)(gIoMem[off] | (gIoMem[off + 1] << 8));
+}
+
+/* A window can be widened unless an HBlank DMA reshapes it per line (other
+ * than the circles above). */
+static int WindowWideCapable(int win) {
+    if (win == 0) return CircleLive() || !port_hdma_dest_overlaps(gIoMem + 0x40, gIoMem + 0x42);
+    return !port_hdma_dest_overlaps(gIoMem + 0x42, gIoMem + 0x44);
+}
+
 int Port_WsWindow_WideCapable(unsigned displayControl) {
-    if (displayControl & DISPCNT_WIN1) return 0;
-    if ((displayControl & DISPCNT_WIN0) && !CircleLive()) return 0;
+    if ((displayControl & DISPCNT_WIN0) && !WindowWideCapable(0)) return 0;
+    if ((displayControl & DISPCNT_WIN1) && !WindowWideCapable(1)) return 0;
     return 1; /* OBJ window: sprites are already in frame coordinates */
+}
+
+/* Rectangle for the wide frame: the game's unclipped one when it still
+ * matches the registers, else the registers with screen-border edges moved
+ * to the frame border. Returns 0 to keep the registers as they are. */
+static int WideRect(int win, int frameWidth, int frameHeight, u16 out[4]) {
+    const u16 h = IoReg(win ? 0x42 : 0x40);
+    const u16 v = IoReg(win ? 0x46 : 0x44);
+    s32 l, r, t, b;
+    if (sRect[win].valid && sRect[win].regH == h && sRect[win].regV == v) {
+        l = sRect[win].l + sRect[win].scrollX - gRoomControls.scroll_x;
+        r = sRect[win].r + sRect[win].scrollX - gRoomControls.scroll_x;
+        t = sRect[win].t + sRect[win].scrollY - gRoomControls.scroll_y;
+        b = sRect[win].b + sRect[win].scrollY - gRoomControls.scroll_y;
+    } else {
+        l = h >> 8;
+        r = h & 0xff;
+        t = v >> 8;
+        b = v & 0xff;
+        if (l > r || t > b) return 0; /* wrapped spans: leave as authored */
+        if (r >= 240) r = frameWidth;
+        if (b >= 160) b = frameHeight;
+    }
+    if (l < 0) l = 0;
+    if (t < 0) t = 0;
+    if (r > frameWidth) r = frameWidth;
+    if (b > frameHeight) b = frameHeight;
+    if (r < l) r = l;
+    if (b < t) b = t;
+    out[0] = (u16)l;
+    out[1] = (u16)r;
+    out[2] = (u16)t;
+    out[3] = (u16)b;
+    return 1;
 }
 
 /* Half widths of a circle, same midpoint algorithm as sub_0801E24C. */
@@ -64,8 +130,20 @@ static void CircleHalfWidths(s32 radius, u16* out, s32 size) {
 void Port_WsWindow_PrepareRender(int frameWidth, int frameHeight) {
     static u16 sHalf[512];
     const int wide = frameWidth > 240 || frameHeight > 160;
+    const unsigned dispcnt = IoReg(0);
     virtuappu_mode1_ws_win0_override = false;
-    if (!wide || !CircleLive()) return;
+    virtuappu_mode1_ws_win_rect_override[0] = false;
+    virtuappu_mode1_ws_win_rect_override[1] = false;
+    if (!(dispcnt & DISPCNT_WIN0)) sRect[0].valid = 0;
+    if (!(dispcnt & DISPCNT_WIN1)) sRect[1].valid = 0;
+    if (!wide) return;
+    for (int win = 0; win < 2; ++win) {
+        if (!(dispcnt & (win ? DISPCNT_WIN1 : DISPCNT_WIN0)) || !WindowWideCapable(win)) continue;
+        if (win == 0 && CircleLive()) continue;
+        virtuappu_mode1_ws_win_rect_override[win] = WideRect(win, frameWidth, frameHeight,
+                                                             virtuappu_mode1_ws_win_rect[win]) != 0;
+    }
+    if (!CircleLive()) return;
     if (frameHeight > MODE1_GBA_HEIGHT) frameHeight = MODE1_GBA_HEIGHT;
 
     s32 count = sCircle.count;
