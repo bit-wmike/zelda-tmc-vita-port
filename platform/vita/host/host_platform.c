@@ -119,4 +119,5 @@ void TmcAudio_Close(void) {
 void TmcDiag_LogSystemInfo(void) { fprintf(stderr, "[sys] host build\n"); }
 const char* TmcDiag_MemoryText(void) { return "host"; }
 const char* TmcDiag_PlatformText(void) { return "host"; }
+int TmcDiag_BatteryPercent(void) { return -1; }
 void TmcDiag_LogSettings(void) {}

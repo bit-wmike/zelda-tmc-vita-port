@@ -67,8 +67,14 @@ void TmcDiag_Logf(const char* fmt, ...) {
     TmcSys_Log(line);
 }
 
+static uint64_t sFrameBusyUs; /* logic + ppu + draw of the current frame */
+static double sBusyEma;       /* smoothed over ~30 frames */
+
+double TmcDiag_RecentBusyMs(void) { return sBusyEma / 1000.0; }
+
 void TmcDiag_Stage(TmcDiagStage stage, uint64_t us) {
     if (stage >= TMC_DIAG_STAGE_COUNT) return;
+    if (stage != TMC_DIAG_VSYNC) sFrameBusyUs += us;
     Stat* s = &sStage[stage];
     s->sum += us;
     s->count++;
@@ -139,6 +145,8 @@ void TmcDiag_FrameDone(void) {
     }
     sLastFrameUs = now;
     ++sFrames;
+    sBusyEma = sBusyEma == 0.0 ? (double)sFrameBusyUs : sBusyEma + ((double)sFrameBusyUs - sBusyEma) / 30.0;
+    sFrameBusyUs = 0;
 
     /* Scene changes are logged immediately. */
     const int task = (int)gMain.task;

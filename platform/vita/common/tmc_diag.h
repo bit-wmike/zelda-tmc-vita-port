@@ -28,6 +28,10 @@ const char* TmcDiag_PlatformText(void);
 /* Rendered picture of this frame (before the presenter scales it) and the
  * Full View fallback reason; changes are logged. */
 void TmcDiag_View(int width, int height, int fallbackReason);
+/* Corner display: smoothed CPU time per frame (logic + render + draw) in ms. */
+double TmcDiag_RecentBusyMs(void);
+/* Platform: battery percent (cached, -1 = unknown). */
+int TmcDiag_BatteryPercent(void);
 
 #ifdef __cplusplus
 }

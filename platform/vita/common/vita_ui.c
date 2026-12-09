@@ -287,7 +287,8 @@ static const MenuItem kDisplayItems[] = {
            "bleibt in beiden Modi immer gleich.", HalfRate),
     TOGGLE("GBA-Farbkorrektur", "Farben wie auf dem GBA-Bildschirm (etwas blasser).", Color),
     { IT_SLIDER, "Lautst\xc3\xa4rke", NULL, GetVolume, SetVolume, NULL, NULL, 0, 100, 10, false },
-    TOGGLE("FPS anzeigen", NULL, Fps),
+    TOGGLE("Leistungsanzeige", "Kleine Anzeige unten rechts: Bilder pro Sekunde, CPU-Zeit pro Bild "
+           "(Ziel unter 16,7 ms) und Akku.", Fps),
     TOGGLE("Symbole am Rand", "Kleine Karten- und Men\xc3\xbc-Symbole in den schwarzen R\xc3\xa4ndern (antippbar).",
            Icons),
     TOGGLE("Mehrkern-Bildaufbau", "Verteilt den Bildaufbau auf 3 CPU-Kerne. Wirkt nach Neustart.", Threads),
@@ -744,6 +745,19 @@ static void DrawSideIcons(void) {
     for (int i = 0; i < 3; ++i) TmcGfx_FillRect(960 - 42, 14 + i * 9, 30, 5, 0xE8E8E8B0);
 }
 
+/* Corner display (menu: Leistungsanzeige): FPS, CPU time per frame and
+ * battery, ~13 px high, on a translucent strip in the bottom right corner. */
+static void DrawPerfCorner(void) {
+    char text[64];
+    const int battery = TmcDiag_BatteryPercent();
+    int n = snprintf(text, sizeof(text), "%.0f FPS  CPU %.1f ms", Port_PPU_3DS_CurrentFps(), TmcDiag_RecentBusyMs());
+    if (battery >= 0 && n < (int)sizeof(text)) snprintf(text + n, sizeof(text) - n, "  Akku %d%%", battery);
+    const float size = 0.62f; /* PGF ~17 px at 1.0 */
+    const int w = TmcGfx_TextWidth(size, text);
+    TmcGfx_FillRect(960 - w - 10, 544 - 17, w + 10, 17, 0x00000070);
+    TmcGfx_Text(960 - w - 5, 544 - 16, size, 0xFFFFFFB0, text);
+}
+
 void TmcVita_DrawUi(void) {
     if (sMode == UI_OVERLAY) {
         TmcGfx_DrawPixelsCached(sOverlay, 960, 544, 960, 0, 0, 1.0f, false, 255, sOverlayRepainted);
@@ -752,11 +766,7 @@ void TmcVita_DrawUi(void) {
         DrawSideIcons();
     }
     if (sMode == UI_MENU) DrawMenu();
-    if (Port_Config_GetShowFps()) {
-        char fps[24];
-        snprintf(fps, sizeof(fps), "%.0f FPS", Port_PPU_3DS_CurrentFps());
-        TmcGfx_Text(960 - 80, 520, 0.7f, 0xFFFF80FF, fps);
-    }
+    if (Port_Config_GetShowFps()) DrawPerfCorner();
     if (Platform3DS_TurboHeld()) TmcGfx_Text(450, 4, 1.0f, 0xFFFF80FF, "\xe2\x96\xb6\xe2\x96\xb6 Turbo");
     if (sToast[0] && TmcSys_TimeUs() < sToastUntil) {
         const int w = TmcGfx_TextWidth(1.0f, sToast);

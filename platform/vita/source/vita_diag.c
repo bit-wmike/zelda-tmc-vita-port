@@ -47,6 +47,17 @@ void TmcDiag_LogSystemInfo(void) {
     TmcDiag_Logf("[sys] free memory: %s\n", TmcDiag_MemoryText());
 }
 
+int TmcDiag_BatteryPercent(void) {
+    static int sPercent = -1;
+    static uint64_t sNextUs;
+    const uint64_t now = TmcSys_TimeUs();
+    if (now >= sNextUs) {
+        sPercent = scePowerGetBatteryLifePercent();
+        sNextUs = now + 2000000u;
+    }
+    return sPercent;
+}
+
 const char* TmcDiag_PlatformText(void) {
     static char buf[96];
     snprintf(buf, sizeof(buf), "battery=%d%%%s temp=%.1fC cpu=%dMHz", scePowerGetBatteryLifePercent(),
