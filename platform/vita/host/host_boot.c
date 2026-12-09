@@ -14,6 +14,7 @@
 #include "flags.h"
 #include "item_ids.h"
 #include "port_debug_actions.h"
+#include "object.h"
 #include "port_runtime_config.h"
 
 #include "port_second_screen.h"
@@ -48,6 +49,14 @@ void TmcPlatform_FrameHook(void) {
             const u32 x = gPlayerEntity.base.x.HALF.HI - gRoomControls.scroll_x;
             const u32 y = gPlayerEntity.base.y.HALF.HI - gRoomControls.scroll_y;
             SetFadeIris(x, y, sFrame == f ? 0x11 : 0x10, 4);
+        }
+    }
+    if (getenv("TMC_TRIANGLE_AT")) {
+        /* TMC_TRIANGLE_AT=frame[,type2]: boss-door triangle window on Link. */
+        unsigned f = 0, t2 = 0;
+        if (sscanf(getenv("TMC_TRIANGLE_AT"), "%u,%u", &f, &t2) >= 1 && sFrame == f) {
+            Entity* obj = CreateObject(WHITE_TRIANGLE_EFFECT, 0, t2);
+            if (obj) obj->parent = &gPlayerEntity.base;
         }
     }
     if (getenv("TMC_WARP_AT")) {

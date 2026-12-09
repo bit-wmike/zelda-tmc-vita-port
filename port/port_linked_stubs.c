@@ -1373,6 +1373,13 @@ static Port3DSFullViewInputs Port_WidescreenFullViewInputs(void) {
         Port_WsWindow_WideCapable(gScreen.lcd.displayControl)) {
         inputs.transitioning = 0;
     }
+    /* Scroll 5 (digging into / out of a cave): a WIN1 rectangle shrinks onto
+     * Link and opens again in the new room; port_ws_window.c widens it. */
+    if (inputs.transitioning && gRoomControls.scrollAction == 5 &&
+        (gMain.substate == GAMEMAIN_UPDATE || gMain.substate == GAMEMAIN_CHANGEROOM) &&
+        Port_WsWindow_WideCapable(gScreen.lcd.displayControl)) {
+        inputs.transitioning = 0;
+    }
 #endif
     if (gRoomControls.area <= AREA_98) {
         inputs.areaIsExterior = Port3DSFullViewPolicy_AreaIsExterior(
@@ -1630,6 +1637,12 @@ static Port3DSFullViewMode Port_WidescreenGameplayMode(void) {
     if (sWsGameplayRoomKey == Port_WidescreenRoomKey()) {
         return sWsGameplayMode;
     }
+#ifdef TMC_VITA
+    /* Scroll 5 (digging cave) switches area first and keeps the view. */
+    if (gRoomControls.scrollAction == 5) {
+        return sWsGameplayMode;
+    }
+#endif
     /* Presentation may intentionally show the previous room's last committed
      * frame for one boundary. A new live room must never inherit that old
      * room's experimental camera/producer geometry. */
@@ -2078,7 +2091,7 @@ void Port_Widescreen_UpdateShadows(void) {
     if (sWsGameplayRoomKey != roomKey) {
         sWsGameplayRoomKey = roomKey;
 #ifdef TMC_VITA
-        if (!(sWsScroll.keepFullView && Port_WidescreenScrollActive()))
+        if (!(sWsScroll.keepFullView && Port_WidescreenScrollActive()) && gRoomControls.scrollAction != 5)
 #endif
         sWsGameplayMode = PORT_3DS_FULL_VIEW_FALLBACK;
         sWsProducerPendingRoomKey = 0xffffffffu;

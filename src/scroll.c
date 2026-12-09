@@ -9,6 +9,9 @@
 #include "game.h"
 #include "kinstone.h"
 #include "manager/diggingCaveEntranceManager.h"
+#ifdef TMC_VITA
+#include "port_ws_window.h"
+#endif
 #include "map.h"
 #include "object.h"
 #include "sound.h"
@@ -16,6 +19,9 @@
 #include "physics.h"
 #include "player.h"
 #include "screen.h"
+#ifdef TMC_VITA
+#include "port_ws_window.h"
+#endif
 #include "tileMap.h"
 #include "tiles.h"
 
@@ -395,6 +401,11 @@ void Scroll5Sub2(RoomControls* controls) {
         }
         gScreen.controls.window1HorizontalDimensions = ((left & 0xff) << 8) | (right & 0xff);
         gScreen.controls.window1VerticalDimensions = ((bottom & 0xff) << 8) | (top & 0xff);
+#ifdef TMC_VITA
+        /* Full View: same rectangle without the 240x160 clamp. */
+        Port_WsWindow_Rect(1, diffX - controls->unk_18 + 8, diffX + controls->unk_18 - 8,
+                           diffY - controls->unk_1a + 8, diffY + controls->unk_1a - 8);
+#endif
     }
     if (controls->unk_18 == 0) {
         controls->scrollSubAction = 3;
@@ -462,6 +473,10 @@ void Scroll5Sub5(RoomControls* controls) {
         }
         gScreen.controls.window1HorizontalDimensions = ((left & 0xff) << 8) | (right & 0xff);
         gScreen.controls.window1VerticalDimensions = ((bottom & 0xff) << 8) | (top & 0xff);
+#ifdef TMC_VITA
+        Port_WsWindow_Rect(1, diffX - controls->unk_18, diffX + controls->unk_18, diffY - controls->unk_1a,
+                           diffY + controls->unk_1a);
+#endif
     }
     if (controls->unk_1c == 0) {
         controls->scrollAction = 0;

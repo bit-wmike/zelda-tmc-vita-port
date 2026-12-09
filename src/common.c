@@ -1352,7 +1352,7 @@ void sub_0801E31C(u32 sp00, u32 sp04, s32 r10, s32 r9) {
 
 void sub_0801E49C(s32 baseX, s32 baseY, s32 radius, u32 baseAngle) {
 #ifdef TMC_VITA
-    Port_WsWindow_Clear();
+    Port_WsWindow_Triangle(baseX, baseY, radius, baseAngle);
 #endif
     u8* ptr2;
     u32* ptr1;
