@@ -1042,6 +1042,7 @@ static struct {
     int startX, startY, tileX, tileY;
     u16 tiles[2][WS_SCROLL_ROWS][WS_SCROLL_COLS];
 } sWsScroll;
+static int sWsScrollResize; /* Vita: 1 armed by BeginScroll, 2 seen running */
 
 void Port_Widescreen_BeginScroll(unsigned room, unsigned direction) {
     sWsScroll.valid = 0;
@@ -1065,13 +1066,21 @@ void Port_Widescreen_BeginScroll(unsigned room, unsigned direction) {
         if (nextH > 240) nextH = 240;
         nextW &= ~7;
         nextH &= ~7;
-        if (Port_WidescreenGameplayMode() != PORT_3DS_FULL_VIEW_OUTDOOR_1X || nextW != Port_WidescreenFullViewW() ||
-            nextH != Port_WidescreenFullViewH())
+        /* Rooms of a different Full View size: the scroll keeps the current
+         * size and centres a smaller room; the view adapts when it ends
+         * (KeepZoom centres the new frame, so the room stays in place). */
+        (void)nextW;
+        (void)nextH;
+        if (Port_WidescreenGameplayMode() != PORT_3DS_FULL_VIEW_OUTDOOR_1X)
             return;
         sWsScroll.keepFullView = 1;
+        sWsScrollResize = 1;
     }
 #endif
     sWsScroll.valid = 1;
+#ifdef TMC_VITA
+    Port_WsTileSet_FreezeScroll();
+#endif
     sWsScroll.area = gRoomControls.area;
     sWsScroll.room = room;
     sWsScroll.direction = direction;
@@ -1124,6 +1133,33 @@ int Port_Widescreen_AdvanceScroll(void) {
             duration = 60;
             break;
     }
+#ifdef TMC_VITA
+    if (sWsScroll.keepFullView) {
+        /* End where the new room's own view will rest, shifted by half the
+         * size change: when the frame then takes the new size (KeepZoom
+         * centres it) and the camera moves by the same half, nothing on
+         * screen jumps. */
+        const int viewW = Port_Widescreen_GameplayViewWidth(), viewH = Port_Widescreen_GameplayViewHeight();
+        const int ox = gRoomControls.origin_x, oy = gRoomControls.origin_y;
+        const int rw = gRoomControls.width, rh = gRoomControls.height;
+        const int nw = (rw < 400 ? rw : 400) & ~7, nh = (rh < 240 ? rh : 240) & ~7;
+        switch (sWsScroll.direction) {
+            case 0: endY = oy + rh - nh; break;
+            case 1: endX = ox; break;
+            case 2: endY = oy; break;
+            case 3: endX = ox + rw - nw; break;
+        }
+        if (sWsScroll.direction == 0 || sWsScroll.direction == 2) {
+            if (endX > ox + rw - nw) endX = ox + rw - nw;
+            if (endX < ox) endX = ox;
+        } else {
+            if (endY > oy + rh - nh) endY = oy + rh - nh;
+            if (endY < oy) endY = oy;
+        }
+        endX += (nw - viewW) / 2;
+        endY += (nh - viewH) / 2;
+    }
+#endif
     int progress = gRoomControls.unk_18;
     if (progress > duration)
         progress = duration;
@@ -1404,7 +1440,17 @@ static Port3DSFullViewInputs Port_WidescreenFullViewInputs(void) {
         fitH &= ~7;
         inputs.fitWidth = fitW;
         inputs.fitHeight = fitH;
-        if (fitW >= 240 && fitH >= 160) {
+        /* A Full View room scroll keeps the outgoing size until it ends;
+         * then the camera moves by half the size change (see AdvanceScroll). */
+        const int scrollKeeping = sWsScroll.keepFullView && Port_WidescreenScrollActive();
+        if (scrollKeeping && sWsScrollResize == 1) sWsScrollResize = 2;
+        if (fitW >= 240 && fitH >= 160 && !scrollKeeping) {
+            if (sWsScrollResize == 2 && (fitW != sWsFullViewW || fitH != sWsFullViewH)) {
+                gRoomControls.scroll_x -= (s16)((fitW - sWsFullViewW) / 2);
+                gRoomControls.scroll_y -= (s16)((fitH - sWsFullViewH) / 2);
+                gUpdateVisibleTiles = 1;
+            }
+            if (sWsScrollResize == 2) sWsScrollResize = 0;
             sWsFullViewW = fitW;
             sWsFullViewH = fitH;
         }
@@ -1973,8 +2019,15 @@ static void Port_WidescreenShadow_Populate(int bg_index, u16* mapSpecial, u16* s
                                          : (u16)0);
             row_dst[C] = entry;
 #ifdef TMC_VITA
-            if (ctx_dst != NULL && entry != 0)
-                ctx_dst[C] = Port_WsTileSet_Ctx(world_col, world_row);
+            if (ctx_dst != NULL && entry != 0) {
+                if (scrolling) /* outgoing room's snapshot: frozen tile set */
+                    ctx_dst[C] = (world_col < 0 || world_col >= room_tiles_w || world_row < 0 ||
+                                  world_row >= room_tiles_h)
+                                     ? PORT_WS_TILESET_SCROLL_CTX
+                                     : 0;
+                else
+                    ctx_dst[C] = Port_WsTileSet_Ctx(world_col, world_row);
+            }
 #endif
         }
     }

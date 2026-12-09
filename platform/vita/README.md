@@ -133,15 +133,16 @@ Bei Problemen bitte beide Dateien mitschicken.
 
 - **Weitsicht:** zeigt den ganzen Raum, höchstens 400×240, überall mit demselben Zoom.
   Räume kleiner als 400×240 (Häuser, viele Dungeon-Räume) erscheinen mit schwarzem Rand.
-  Dunkle Räume (Laterne), Iris- und Farbblenden, Fenstereffekte (z. B. Tempel der Tropfen)
-  und das Scrollen in einen gleich großen Nachbarraum bleiben in der Weitsicht. Nur beim
-  Wechsel in einen anders großen Raum ist kurz der normale Ausschnitt (266×160) zu sehen,
-  ohne Zoomsprung.
+  Dunkle Räume (Laterne), Iris-, Dreieck- und Farbblenden, Fenstereffekte (z. B. Tempel
+  der Tropfen), das Graben in eine Höhle und das Scrollen in einen Nachbarraum bleiben in
+  der Weitsicht. Ist der Nachbarraum anders groß, behält das Bild seine Größe bis zum Ende
+  des Scrolls und passt sich dann ohne Sprung an.
 - **Bildrate:** Das Spieltempo bleibt immer gleich. Braucht ein Bild länger als 1/60 s,
   wird das nächste nur berechnet, aber nicht gezeichnet (im Log `catchup=`), statt das
   Spiel zu verlangsamen. Wer lieber gleichmäßige 30 FPS hat: **„Bildrate 30 (konstant)“**.
-- Teleport-Cheat nach Hyrule-Stadt während des Prologs ergibt einen weißen Bildschirm
-  (auch in den anderen Ports so).
+- Teleport-Cheat nach Hyrule-Stadt während des Prologs: Das Spiel zeigt dort das Fest
+  (Prolog-Szene, beginnt mit einer weißen Blende). Ein dauerhaft weißer Bildschirm ließ sich
+  auf dem PC nicht nachstellen – falls er auftritt, bitte Quick-State + Log schicken.
 - Der Build nutzt die USA-Basis mit Laufzeit-Erkennung der EU-ROM (wie der 3DS-Port).
   Einige kleine Details folgen noch der US-Fassung (z. B. eine Kachel in der
   Portal-Nahaufnahme, 4 Pixel Startposition im Wald-Labyrinth des Königstals).

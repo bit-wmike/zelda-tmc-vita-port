@@ -40,6 +40,10 @@ void Port_WsTileSet_Update(const PortWsTileSet* set, const u8* loaded);
 /* Shadow producer (port_linked_stubs.c), once per VBlank. */
 void Port_WsTileSet_BeginFrame(void);
 u8* Port_WsTileSet_BeginShadow(int scrolling);
+/* Room scroll: keep the outgoing room's BG VRAM + palette for its snapshot
+ * cells (the new room's manager may swap the tile set meanwhile). */
+void Port_WsTileSet_FreezeScroll(void);
+#define PORT_WS_TILESET_SCROLL_CTX 1
 u8 Port_WsTileSet_Ctx(s32 worldCol, s32 worldRow);
 void Port_WsTileSet_EndShadow(int bgIndex, u8* ctx);
 

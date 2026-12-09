@@ -43,6 +43,12 @@ static u16 sAltCovered[MODE1_WS_ALT_MAX];
 static const PortWsTileSet* sAltSet[MODE1_WS_ALT_MAX];
 static u16 sAltPalette[MODE1_WS_ALT_MAX][256];
 
+/* Outgoing room of a scroll (Port_WsTileSet_FreezeScroll). */
+static u8 sScrollVram[MODE1_WS_ALT_VRAM_SIZE] __attribute__((aligned(64)));
+static u16 sScrollPalette[256];
+static bool sScrollFrozen;
+static bool sScrollCtxUsed;
+
 /* Palettes of each group's palette group (read once from the ROM). */
 static u16 sGroupPalette[kMaxGroups][256];
 static u16 sGroupPaletteBanks[kMaxGroups];
@@ -153,15 +159,31 @@ void Port_WsTileSet_Update(const PortWsTileSet* set, const u8* loaded) {
         sLoaded[slot] = slot < set->slotCount && loaded[slot] < kMaxGroups ? loaded[slot] : 0xff;
 }
 
+void Port_WsTileSet_FreezeScroll(void) {
+    sScrollFrozen = false;
+    if (sSet == NULL || sRoomKey != CurrentRoomKey())
+        return; /* only rooms whose tile set a manager swaps */
+    memcpy(sScrollVram, gVram, sizeof(sScrollVram));
+    memcpy(sScrollPalette, gBgPltt, sizeof(sScrollPalette));
+    sScrollFrozen = true;
+}
+
 void Port_WsTileSet_BeginFrame(void) {
     for (int bg = 0; bg < MODE1_GBA_BG_COUNT; ++bg)
         virtuappu_mode1_ws_alt_ctx[bg] = NULL;
+    sScrollCtxUsed = false;
     sCtxCount = 0;
     sShadowCount = 0;
     sFrameActive = sSet != NULL && gMain.task == TASK_GAME && sRoomKey == CurrentRoomKey();
 }
 
 u8* Port_WsTileSet_BeginShadow(int scrolling) {
+    if (!scrolling)
+        sScrollFrozen = false;
+    if (scrolling && sScrollFrozen && sShadowCount < 2) {
+        sScrollCtxUsed = true;
+        return sShadowCtx[sShadowCount++];
+    }
     if (!sFrameActive || scrolling || sShadowCount >= 2)
         return NULL;
     return sShadowCtx[sShadowCount++];
@@ -218,6 +240,18 @@ static u16 LoadGroupPalette(u8 group) {
 void Port_WsTileSet_PrepareRender(void) {
     int k;
     bool used = false;
+    if (sScrollCtxUsed) {
+        virtuappu_mode1_ws_alt_vram[0] = sScrollVram;
+        virtuappu_mode1_ws_alt_bg_palette[0] = sScrollPalette;
+        for (k = 1; k < MODE1_WS_ALT_MAX; ++k) {
+            virtuappu_mode1_ws_alt_vram[k] = NULL;
+            virtuappu_mode1_ws_alt_bg_palette[k] = NULL;
+        }
+        sCtxCount = 0;
+        for (k = 0; k < MODE1_WS_ALT_MAX; ++k)
+            sAltVramMask[k] = 0; /* slot 0 was borrowed */
+        return;
+    }
     for (int bg = 0; bg < MODE1_GBA_BG_COUNT; ++bg)
         used |= virtuappu_mode1_ws_alt_ctx[bg] != NULL;
     if (!used || sSet == NULL)

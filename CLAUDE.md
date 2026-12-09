@@ -1,4 +1,4 @@
-# CLAUDE.md – Übergabe für Claude Code (Stand v0.1.14, 09.12.2026)
+# CLAUDE.md – Übergabe für Claude Code (Stand v0.1.15, 09.12.2026)
 
 Diese Datei liest Claude Code beim Start automatisch. Sie fasst alles zusammen, was
 für die Weiterarbeit am **PS-Vita-Port von Zelda: The Minish Cap** nötig ist.
@@ -198,6 +198,21 @@ Prüfregeln vor jeder Version:
   Raum einige Bilder lang Kacheln des neuen Kachelsatzes.
   `TMC_LIST_ROOMS` zeigt auch die Kartenposition (Nachbarräume finden).
 
+- 0.1.15: **Dreieck-Blende** (`sub_0801E49C`, Boss-Tür/`whiteTriangleEffect`) in der Weitsicht
+  (`Port_WsWindow_Triangle`, Radius auf Bilddiagonale skaliert; ohne Parent Bildmitte).
+  `sub_0801E31C` (Ellipse) wird nirgends aufgerufen. **Scroll 5** (Grabhöhle, `scroll.c`
+  Scroll5Sub2/5): ungeclipptes WIN1-Rechteck gemeldet, Modus und Kamera über den sofortigen
+  Gebietswechsel getragen (`Port_WidescreenGameplayMode` bei scrollAction 5). Test:
+  `TMC_BOOT=c,0,258,358`, Skript `500 40 / 600 0` (Höhle → Minish-Wald).
+  **Scroll zwischen verschieden großen Räumen** bleibt Weitsicht: Größe während des Scrolls
+  eingefroren, Endpunkt = Ruheposition im neuen Raum + halbe Größenänderung, beim Freigeben
+  Kamera um dieselbe Hälfte verschoben (`sWsScrollResize`) → kein Sprung (KeepZoom zentriert).
+  Test: `3,2,a0,20` hoch (400×208→400×240), `3,3,a0,f0` runter. **Dorf-Scroll-Kacheln:**
+  `Port_WsTileSet_FreezeScroll` kopiert beim Scroll-Start BG-VRAM + Palette; Schnappschuss-Zellen
+  nutzen Kontext 1 (`PORT_WS_TILESET_SCROLL_CTX`), nur in Räumen mit Kachelsatz-Manager.
+  Teleport-Prolog: auf dem Host kein weißer Dauerbildschirm (Warp → Fest-Szene, ~100 Frames weiß).
+  Neuer Hook `TMC_TRIANGLE_AT=frame[,type2]`.
+
 ## Offene Punkte (nächste Schritte)
 1. ~~Hyrule-Stadt~~ erledigt in 0.1.10 (auf der Vita noch von Mike zu bestätigen).
 2. **Pausemenü-Status:** halb verdecktes Element (Symbol + Ziffern) unter „SPEICHERN“ unten
@@ -205,11 +220,11 @@ Prüfregeln vor jeder Version:
 3. ~~Ansicht-Auswahl~~ erledigt in 0.1.10: Menü „Ansicht: GBA / Breitbild / Weitsicht“
    (ini-Schlüssel unverändert `widescreen`/`full_view`), frische Installation = Weitsicht.
 4. ~~Iris/dunkle Räume, Blenden~~ (0.1.13), ~~Rechteck-Fenster, Raum-Scroll~~ (0.1.14).
-   Rest: Scroll zwischen Räumen verschiedener Weitsicht-Größe zeigt weiter 266×160;
-   Zeilen-DMA-Fensterformen (`sub_0801E31C/E49C/E64C`) und Scroll 5 fallen zurück;
-   Dorf-Scroll-Kacheln (s. 0.1.14). Affin-Zeilen: gemessen, kein Engpass.
+   Rest (0.1.15 erledigt): alles umgesetzt; Ellipse `sub_0801E31C` ungenutzt.
+   Mögliche Restfehler beim Raumscroll mit Kachelsatz-Kontexten im alten Raum (Zellen, die
+   vor dem Scroll per Kontext gezeigt wurden, nutzen im Schnappschuss den VRAM-Stand).
 5. Bekannt, nicht Vita-spezifisch: Teleport-Cheat nach Hyrule-Stadt im Prolog → weißer
-   Bildschirm; `ResolveRomPtr … outside ROM` beim Übergang Hyrule-Stadt → Festival (harmlos);
+   Bildschirm (auf dem Host nicht nachstellbar, Mikes Quick-State nötig); `ResolveRomPtr … outside ROM` beim Übergang Hyrule-Stadt → Festival (harmlos);
    Räume 67/04 und 8a/02 stürzen nur per Debug-Warp ab.
 
 ## Weitere Doku
