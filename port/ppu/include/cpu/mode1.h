@@ -105,6 +105,11 @@ extern int virtuappu_mode1_ws_full_view;
 extern const uint8_t* virtuappu_mode1_ws_alt_ctx[MODE1_GBA_BG_COUNT];
 extern const uint8_t* virtuappu_mode1_ws_alt_vram[MODE1_WS_ALT_MAX];
 extern const uint16_t* virtuappu_mode1_ws_alt_bg_palette[MODE1_WS_ALT_MAX];
+/* Wide views: per-output-line WIN0 span {left, right} in frame pixels,
+ * replacing WIN0H/WIN0V (8-bit, 240x160) while set. Used for the circular
+ * windows (iris, lantern light) the port recomputes for the whole frame. */
+extern bool virtuappu_mode1_ws_win0_override;
+extern uint16_t virtuappu_mode1_ws_win0_lines[MODE1_GBA_HEIGHT][2];
 extern bool virtuappu_mode1_bg3_hdma_native_bounds;
 /* Vita: draw an HDMA-driven BG3 overlay over the whole frame (stretched
  * per-line values) instead of clipping it to the GBA rectangle. */

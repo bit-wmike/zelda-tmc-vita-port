@@ -1,3 +1,6 @@
+#ifdef TMC_VITA
+#include "port_ws_window.h"
+#endif
 #include "common.h"
 
 #ifdef PC_PORT
@@ -1128,6 +1131,9 @@ void MessageFromFusionTarget(u32 textIndex) {
 }
 
 void sub_0801E104(void) {
+#ifdef TMC_VITA
+    Port_WsWindow_Clear();
+#endif
     gScreen.lcd.displayControl &= ~0x6000;
     gScreen.vBlankDMA.ready = FALSE;
 #ifdef PC_PORT
@@ -1145,6 +1151,9 @@ void sub_0801E104(void) {
 }
 
 void sub_0801E120(void) {
+#ifdef TMC_VITA
+    Port_WsWindow_Clear();
+#endif
     gScreen.lcd.displayControl |= 0x2000;
     gScreen.controls.windowInsideControl = 0x3F37;
     gScreen.controls.windowOutsideControl = 0x3F;
@@ -1157,6 +1166,9 @@ void sub_0801E154(u32 a1) {
 }
 
 void sub_0801E160(u32 a1, u32 a2, u32 a3) {
+#ifdef TMC_VITA
+    Port_WsWindow_Circle((s32)a1, (s32)a2, (s32)a3, PORT_WS_WINDOW_LIGHT);
+#endif
     MemClear(&((struct_02017AA0*)gUnk_02017AA0)[gUnk_03003DE4[0]], sizeof(struct_02017AA0));
     sub_0801E290(a1, a2, a3);
     SetVBlankDMA((u16*)&((struct_02017AA0*)gUnk_02017AA0)[gUnk_03003DE4[0]], (u16*)REG_ADDR_WIN0H,
@@ -1165,6 +1177,9 @@ void sub_0801E160(u32 a1, u32 a2, u32 a3) {
 }
 
 void sub_0801E1B8(u32 a1, u32 a2) {
+#ifdef TMC_VITA
+    Port_WsWindow_Clear();
+#endif
     gScreen.lcd.displayControl |= 0x2000;
     gScreen.controls.windowInsideControl = a1;
     gScreen.controls.windowOutsideControl = a2;
@@ -1173,6 +1188,9 @@ void sub_0801E1B8(u32 a1, u32 a2) {
 }
 
 void sub_0801E1EC(u32 a1, u32 a2, u32 a3) {
+#ifdef TMC_VITA
+    Port_WsWindow_Circle((s32)a1, (s32)a2, (s32)a3, PORT_WS_WINDOW_IRIS);
+#endif
     MemClear(&((struct_02017AA0*)gUnk_02017AA0)[gUnk_03003DE4[0]], sizeof(struct_02017AA0));
     sub_0801E24C(a3, 0);
     sub_0801E290(a1, a2, a3);
@@ -1273,6 +1291,9 @@ void sub_0801E290(u32 param_1, u32 param_2, u32 count) {
 }
 
 void sub_0801E31C(u32 sp00, u32 sp04, s32 r10, s32 r9) {
+#ifdef TMC_VITA
+    Port_WsWindow_Clear();
+#endif
     u16 sp1c, sp1c2;
     u16 kk, kk2;
     u16 uVar2;
@@ -1330,6 +1351,9 @@ void sub_0801E31C(u32 sp00, u32 sp04, s32 r10, s32 r9) {
 }
 
 void sub_0801E49C(s32 baseX, s32 baseY, s32 radius, u32 baseAngle) {
+#ifdef TMC_VITA
+    Port_WsWindow_Clear();
+#endif
     u8* ptr2;
     u32* ptr1;
     u32 angle;

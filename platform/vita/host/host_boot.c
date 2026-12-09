@@ -39,6 +39,17 @@ void TmcPlatform_FrameHook(void) {
         if (qs && sFrame == (unsigned)atoi(qs)) { fprintf(stderr, "[test] quick save @%u\n", sFrame); TmcVitaUi_TestQuickSave(); }
         if (ql && sFrame == (unsigned)atoi(ql)) { fprintf(stderr, "[test] quick load @%u\n", sFrame); TmcVitaUi_TestQuickLoad(); }
     }
+    if (getenv("TMC_IRIS_AT")) {
+        /* TMC_IRIS_AT=frame: iris closes on the camera target (like the
+         * script command), opens again 60 frames later. */
+        extern void SetFadeIris(u32 x, u32 y, u32 type, u32 speed);
+        const unsigned f = (unsigned)atoi(getenv("TMC_IRIS_AT"));
+        if (sFrame == f || sFrame == f + 60) {
+            const u32 x = gPlayerEntity.base.x.HALF.HI - gRoomControls.scroll_x;
+            const u32 y = gPlayerEntity.base.y.HALF.HI - gRoomControls.scroll_y;
+            SetFadeIris(x, y, sFrame == f ? 0x11 : 0x10, 4);
+        }
+    }
     if (getenv("TMC_WARP_AT")) {
         /* TMC_WARP_AT="frame:area,room,x,y" (hex like TMC_BOOT): one debug
          * warp at that frame, e.g. after TMC_QLOAD_AT restored a player state. */
@@ -100,6 +111,22 @@ void TmcPlatform_FrameHook(void) {
             if (!h) continue;
             for (int room = 0; room < 64 && h[room].map_x != 0xffff; ++room)
                 fprintf(stderr, "[room] %02x %02x %ux%u\n", area, room, h[room].pixel_width, h[room].pixel_height);
+        }
+    }
+    if (getenv("TMC_LIST_DARK") && sFrame == 120) {
+        /* Rooms with a DARKNESS tile entity (lantern light window). */
+        extern RoomHeader* gAreaRoomHeaders[];
+        extern void* GetRoomProperty(u32 area, u32 room, u32 property);
+        for (int area = 0; area < 0x90; ++area) {
+            const RoomHeader* h = gAreaRoomHeaders[area];
+            if (!h) continue;
+            for (int room = 0; room < 64 && h[room].map_x != 0xffff; ++room) {
+                const TileEntity* t = (const TileEntity*)GetRoomProperty(area, room, 3);
+                for (int i = 0; t && i < 64 && t[i].type != 0; ++i)
+                    if (t[i].type == DARKNESS)
+                        fprintf(stderr, "[dark] %02x %02x light=%u %ux%u\n", area, room, t[i]._3,
+                                h[room].pixel_width, h[room].pixel_height);
+            }
         }
     }
     if (getenv("TMC_BG0_DUMP") && sFrame == (unsigned)atoi(getenv("TMC_BG0_DUMP"))) {

@@ -42,6 +42,7 @@
 #include "port_horizontal_minish_path.h"
 #ifdef TMC_VITA
 #include "port_ws_tileset.h"
+#include "port_ws_window.h"
 #endif
 
 #include <string.h>
@@ -1274,7 +1275,12 @@ static int Port_WidescreenFullViewUiOverlayActive(void) {
     if ((gMessage.state & MESSAGE_ACTIVE) != 0) {
         return 1;
     }
-    if (Port3DSFullViewPolicy_NativeWindowActive(gScreen.lcd.displayControl)) {
+    if (Port3DSFullViewPolicy_NativeWindowActive(gScreen.lcd.displayControl)
+#ifdef TMC_VITA
+        /* Iris / lantern circles are recomputed for the wide frame. */
+        && !Port_WsWindow_WideCapable(gScreen.lcd.displayControl)
+#endif
+    ) {
         return 1;
     }
     return Port_WidescreenBannerState_IsActive(
@@ -1323,6 +1329,14 @@ static Port3DSFullViewInputs Port_WidescreenFullViewInputs(void) {
     if (gMain.substate == GAMEMAIN_MINISHPORTAL) {
         inputs.unsupportedScene = 1;
     }
+    /* An iris fade on its own (cutscene scripts) is drawn for the wide frame
+     * (port_ws_window.c); only real room transitions still fall back. */
+    if (inputs.transitioning && gFadeControl.active && (gFadeControl.type & FADE_IRIS) &&
+        gRoomTransition.transitioningOut == 0 && gRoomTransition.field_0x4[1] == 0 &&
+        gRoomControls.reload_flags == 0 && gRoomControls.scrollAction != 5 &&
+        Port_WsWindow_WideCapable(gScreen.lcd.displayControl)) {
+        inputs.transitioning = 0;
+    }
 #endif
     if (gRoomControls.area <= AREA_98) {
         inputs.areaIsExterior = Port3DSFullViewPolicy_AreaIsExterior(
@@ -1356,7 +1370,8 @@ static Port3DSFullViewInputs Port_WidescreenFullViewInputs(void) {
      * dialogue and the area-name banner; the PPU moves the box to the bottom centre of the 400x240 frame
      * (ws_msg_vshift). Only GBA window effects still force the fallback.
      * Switching 400x240 <-> 266x160 for every textbox read as a zoom jump. */
-    if (inputs.uiOverlay && !Port3DSFullViewPolicy_NativeWindowActive(gScreen.lcd.displayControl)) {
+    if (inputs.uiOverlay && (!Port3DSFullViewPolicy_NativeWindowActive(gScreen.lcd.displayControl) ||
+                             Port_WsWindow_WideCapable(gScreen.lcd.displayControl))) {
         inputs.uiOverlay = 0;
     }
 #endif

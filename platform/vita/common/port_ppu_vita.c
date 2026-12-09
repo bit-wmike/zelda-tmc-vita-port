@@ -19,6 +19,7 @@
 #include "top_view_3ds.h"
 #include "tmc_diag.h"
 #include "port_ws_tileset.h"
+#include "port_ws_window.h"
 
 #include "virtuappu.h"
 #include "cpu/mode1.h"
@@ -176,6 +177,8 @@ void Port_PPU_PresentFrame(void) {
         port_hdma_dest_overlaps(gIoMem + MODE1_IO_BG3HOFS, gIoMem + MODE1_IO_BG3VOFS + 2) != 0;
     /* Minish village: tile-set images for cells of the set VRAM lacks. */
     Port_WsTileSet_PrepareRender();
+    /* Iris / lantern light: circular WIN0 recomputed for the whole frame. */
+    Port_WsWindow_PrepareRender(sFrameWidth, sFrameHeight);
 #ifndef __vita__
     if (getenv("TMC_MSGBAND_LOG") && virtuappu_mode1_ws_msg_shift != 0 && (sFrameCount % 10) == 0) {
         char line[200];

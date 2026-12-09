@@ -318,6 +318,10 @@ void SetVBlankDMA(u16* src, u16* dest, u32 size) {
 }
 
 void DisableVBlankDMA(void) {
+#ifdef TMC_VITA
+    extern void Port_WsWindow_Clear(void);
+    Port_WsWindow_Clear();
+#endif
     gScreen.vBlankDMA.ready = FALSE;
 #ifdef PC_PORT
     port_hdma_unregister(0);
