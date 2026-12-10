@@ -168,20 +168,34 @@ TITLE := The Minish Cap
 VPK := $(BUILD)/TheMinishCap_Vita_$(shell cat VERSION).vpk
 # Optional personal LiveArea artwork (icon0.png, livearea/contents/bg.png,
 # startup.png) in sce_sys_local/ - git-ignored, so third-party art never lands
-# in the repository. Missing files fall back to the placeholders in sce_sys/.
+# in the repository (generate it with tools/make_keyart.py --rom <rom> --use A).
+# Missing files fall back to the placeholders in sce_sys/.
 ART = $(if $(wildcard sce_sys_local/$(1)),sce_sys_local/$(1),sce_sys/$(1))
 
 vpk: $(VPK)
 
-$(VPK): $(OUT) $(call ART,icon0.png) $(call ART,livearea/contents/bg.png) $(call ART,livearea/contents/startup.png) sce_sys/livearea/contents/template.xml VERSION
+# The version is stamped onto bg.png and startup.png (tools/stamp_version.py, needs
+# python3 + Pillow; without them the pictures are packed unstamped).
+STAMPED_BG := $(BUILD)/livearea/bg.png
+STAMPED_ST := $(BUILD)/livearea/startup.png
+
+$(STAMPED_BG): $(call ART,livearea/contents/bg.png) VERSION tools/stamp_version.py
+	@mkdir -p $(dir $@)
+	python3 tools/stamp_version.py $< $@ $(shell cat VERSION) br || cp $< $@
+
+$(STAMPED_ST): $(call ART,livearea/contents/startup.png) VERSION tools/stamp_version.py
+	@mkdir -p $(dir $@)
+	python3 tools/stamp_version.py $< $@ $(shell cat VERSION) br || cp $< $@
+
+$(VPK): $(OUT) $(call ART,icon0.png) $(STAMPED_BG) $(STAMPED_ST) sce_sys/livearea/contents/template.xml VERSION
 	$(VITASDK)/bin/vita-elf-create $(OUT) $(BUILD)/tmc.velf
 	$(VITASDK)/bin/vita-make-fself -s -c $(BUILD)/tmc.velf $(BUILD)/eboot.bin
 	$(VITASDK)/bin/vita-mksfoex -s TITLE_ID=$(TITLE_ID) -s APP_VER=01.00 \
 	    -d ATTRIBUTE2=12 "$(TITLE)" $(BUILD)/param.sfo
 	$(VITASDK)/bin/vita-pack-vpk -s $(BUILD)/param.sfo -b $(BUILD)/eboot.bin \
 	    -a $(call ART,icon0.png)=sce_sys/icon0.png \
-	    -a $(call ART,livearea/contents/bg.png)=sce_sys/livearea/contents/bg.png \
-	    -a $(call ART,livearea/contents/startup.png)=sce_sys/livearea/contents/startup.png \
+	    -a $(STAMPED_BG)=sce_sys/livearea/contents/bg.png \
+	    -a $(STAMPED_ST)=sce_sys/livearea/contents/startup.png \
 	    -a sce_sys/livearea/contents/template.xml=sce_sys/livearea/contents/template.xml \
 	    $@
 

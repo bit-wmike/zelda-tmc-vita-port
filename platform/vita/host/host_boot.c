@@ -167,16 +167,18 @@ void TmcPlatform_FrameHook(void) {
         }
     }
     if (getenv("TMC_PLAYER_LOG") && gMain.task == TASK_GAME) {
-        /* TMC_PLAYER_LOG=<n>: every n frames Link's room-relative position,
+        /* TMC_PLAYER_LOG=<n>: every n frames Link's room-relative position
+         * (scr = on screen),
          * action, control mode (0 = enabled, 3 = disabled), layer, held keys. */
         unsigned n = (unsigned)atoi(getenv("TMC_PLAYER_LOG"));
         if (n == 0 || sFrame % n == 0)
-            fprintf(stderr, "[player] f=%u area=%x room=%x pos=%d,%d action=%d ctl=%d layer=%d keys=%x progress=%u\n",
+            fprintf(stderr, "[player] f=%u area=%x room=%x pos=%d,%d action=%d ctl=%d layer=%d keys=%x progress=%u scr=%d,%d\n",
                     sFrame, gRoomControls.area, gRoomControls.room,
                     gPlayerEntity.base.x.HALF.HI - gRoomControls.origin_x,
                     gPlayerEntity.base.y.HALF.HI - gRoomControls.origin_y, gPlayerEntity.base.action,
                     gPlayerState.controlMode, gPlayerEntity.base.collisionLayer, gInput.heldKeys,
-                    gSave.global_progress);
+                    gSave.global_progress, gPlayerEntity.base.x.HALF.HI - gRoomControls.scroll_x,
+                    gPlayerEntity.base.y.HALF.HI - gRoomControls.scroll_y);
     }
     if (!active) {
         if (getenv("TMC_LANG_EARLY") && sFrame == 60) {

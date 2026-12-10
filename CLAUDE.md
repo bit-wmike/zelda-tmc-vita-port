@@ -213,6 +213,16 @@ Prüfregeln vor jeder Version:
   Teleport-Prolog: auf dem Host kein weißer Dauerbildschirm (Warp → Fest-Szene, ~100 Frames weiß).
   Neuer Hook `TMC_TRIANGLE_AT=frame[,type2]`.
 
+- LiveArea/Icon (10.12.2026, nach FSE/Formz-Prinzip): `platform/vita/tools/make_keyart.py --rom <rom>
+  [--variant A|B|C|all] [--use A] [--sheets <dir>]` rendert Szenen mit `build-host/tmc_host`
+  (Weitsicht, `hide_top_hud=1`, Link per Skript zur Kamera gedreht, `[player] … scr=x,y` liefert
+  seine Bildposition), Grading + eigenes Logo (Cinzel Decorative, OFL, `tools/fonts/`).
+  A = Minish-Wald (Gold/Grün), B = Minish-Dorf/Klee (Blatt/Pink), C = Wolkenspitzen (Weiß/Gold).
+  Ausgabe nur nach `sce_sys_local/` (git-ignoriert, Spielgrafik!) – deshalb waren die Bilder nach
+  dem Cloud-Neustart weg: bei Bedarf einfach neu erzeugen (ROM nötig). Der VPK-Build stempelt die
+  Version auf bg/startup (`tools/stamp_version.py`). Aktiv: A (bis Mike wählt).
+  `*.py` ist upstream git-ignoriert → neue Skripte mit `git add -f`.
+
 ## Offene Punkte (nächste Schritte)
 1. ~~Hyrule-Stadt~~ erledigt in 0.1.10 (auf der Vita noch von Mike zu bestätigen).
 2. **Pausemenü-Status:** halb verdecktes Element (Symbol + Ziffern) unter „SPEICHERN“ unten

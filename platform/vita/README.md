@@ -116,6 +116,11 @@ Bilder für Icon, LiveArea-Hintergrund und Startkachel kommen aus `sce_sys_local
 280×158, jeweils PNG mit 8-Bit-Palette). Der Ordner ist von Git ausgenommen, damit
 kein fremdes Artwork im Repo landet. Fehlt er, nimmt der Build die Platzhalter aus `sce_sys/`.
 
+Erzeugen (eigene ROM nötig, Host-Build vorher): `python3 tools/make_keyart.py --rom rom.gba
+--use A --sheets vorschau/` rendert drei Varianten (A Minish-Wald, B Minish-Dorf, C Wolkenspitzen)
+mit eigenem Logo und legt sie in `sce_sys_local/variants/` ab; `--use` wählt die aktive.
+Die Versionsnummer wird beim VPK-Bau unten rechts aufgestempelt.
+
 ## Log
 
 `ux0:data/tmc/minishcap-log.txt` (vorheriger Start: `minishcap-log_prev.txt`; die alten
