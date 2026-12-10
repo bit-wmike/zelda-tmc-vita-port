@@ -220,7 +220,7 @@ Prüfregeln vor jeder Version:
   A = Minish-Wald (Gold/Grün), B = Minish-Dorf/Klee (Blatt/Pink), C = Wolkenspitzen (Weiß/Gold).
   Ausgabe nur nach `sce_sys_local/` (git-ignoriert, Spielgrafik!) – deshalb waren die Bilder nach
   dem Cloud-Neustart weg: bei Bedarf einfach neu erzeugen (ROM nötig). Der VPK-Build stempelt die
-  Version auf bg/startup (`tools/stamp_version.py`). Aktiv: A (bis Mike wählt).
+  Version auf bg/startup (`tools/stamp_version.py`). Aktiv: **B** (Mikes Wahl, `--use B`).
   `*.py` ist upstream git-ignoriert → neue Skripte mit `git add -f`.
 
 ## Offene Punkte (nächste Schritte)
