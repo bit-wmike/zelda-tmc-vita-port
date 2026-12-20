@@ -33,13 +33,15 @@ Im selben Ordner liegen danach `tmcvita.ini` (Einstellungen), der Spielstand
 | Rechter Stick ↓ | Karte & Status (Overlay, Touch-bedienbar) |
 | Rechter Stick ← / → | Zusatz-Item 3 / 4 |
 | Start + Select | Vita-Menü (Optionen, Komfort, Cheats, Speichern) |
-| Touch oben links / oben rechts | Karte / Vita-Menü |
+| Touch oben links / oben rechts | Karte / Vita-Menü (Symbole nur in der GBA-Ansicht sichtbar) |
 | Rückseite oben links / rechts | Zusatz-Item 3 / 4 (muss im Menü eingeschaltet werden) |
 | PS TV: L2/R2, L3, R3 | Zusatz-Item 3/4, Karte, Menü |
 
+Fest eingebaut: L + R legt die Pegasusstiefel, L + Select die Okarina auf Kreuz.
+
 **Zusatz-Items belegen:** Pausemenü öffnen, ein Item markieren und die gewünschte
 Taste drücken (Dreieck, Viereck, rechter Stick ← / →, ein Rückseiten-Feld oder
-L2/R2 am PS TV). Alternativ Select halten + Kreuz/Kreis für Dreieck/Viereck.
+L2/R2 am PS TV).
 Die Belegung wird in `ux0:data/tmc/tmc.softslots` gespeichert.
 
 ## Karte im Overlay
@@ -48,19 +50,25 @@ Die Weltkarte zeigt erst ganz Hyrule. **R** (oder „ZOOM“) wechselt in die De
 alle Gebietskarten des Spiels zu einer Karte zusammengesetzt, zwei Zoomstufen (R/L).
 Verschieben mit dem Finger, dem Steuerkreuz oder dem linken Stick; ein Tipp auf ein
 Gebiet der Gesamtkarte springt direkt dorthin. Noch nicht entdeckte Gebiete bleiben grau.
+**Select** wechselt die Seite (Status / Karte / Items), auch ohne Touch (PS TV).
+Das Zahnrad unten rechts öffnet das Vita-Menü.
 
 ## Vita-Menü
 
-- **Anzeige:** Bildstil (Weich / Scharf / Pixelgenau), Ansicht (GBA / Breitbild / Weitsicht bis 400×240, Standard Weitsicht),
-  Bildrate 30 (konstant), GBA-Farbkorrektur, Lautstärke, FPS-Anzeige, Rand-Symbole
-- **Steuerung:** Rückseiten-Touch, Turbo-Faktor, Text vorspulen, Auto-Speichern und alle
-  „Minish Cap Reborn“-Komfortfunktionen (Pegasusstiefel auf L+R, Okarina auf L+Select,
-  360°-Bewegung, Muscheln bis 9999, Heldenmodus …)
-- **Cheats:** Unendlich Herzen/Rubine/Munition, durch Wände gehen, alle Items, Herzen/Rubine/Muscheln
-  maximal, alle Kinsteine, alle Figuren, Minish-Größe, Teleport
-- **Spiel:** Spielstand speichern, Position merken/laden, zurück zum Titel, beenden
+- **Bild & Ton:** Ansicht (GBA / Breitbild / Weitsicht bis 400×240, Standard Weitsicht),
+  Bildstil (Scharf / Pixelgenau), Bildrate (60 / 30 FPS), GBA-Farbkorrektur, Lautstärke,
+  Leistungsanzeige (unten links: FPS, CPU-Zeit, Akku)
+- **Komfort:** 360°-Bewegung, Rückseiten-Touch, Turbo-Faktor (2–5), Text mit Halten vorspulen,
+  Weniger Ezlo-Hinweise, Heldenmodus. Immer an (ohne Schalter): Muscheln bis 9999,
+  Bibliothek bleibt offen, bessere Figuren-Chance, L+R Stiefel, L+Select Okarina, Bildaufbau auf 3 Kernen.
+- **Cheats:** Unendlich Herzen/Rubine/Munition, durch Wände gehen, alle Items, alle Herzcontainer,
+  Muscheln maximal, alle Kinsteine, alle Figuren, Minish-Größe, Teleport (Ziel mit ←/→, Kreuz springt)
+- **System:** Spielstand speichern, Auto-Speichern, Position merken/laden, zurück zum Titel, beenden.
+  Laden, Titelbild und Beenden verlangen einen zweiten Druck auf Kreuz.
 
 Cheats gelten nur für die laufende Sitzung und werden nicht gespeichert.
+`tmcvita.ini` enthält seit 0.1.16 nur noch die Vita-Einstellungen; alte 3DS-Schlüssel
+werden beim ersten Start entfernt.
 
 ## Bauen
 

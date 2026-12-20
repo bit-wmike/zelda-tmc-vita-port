@@ -1,4 +1,4 @@
-# CLAUDE.md – Übergabe für Claude Code (Stand v0.1.15, 09.12.2026)
+# CLAUDE.md – Übergabe für Claude Code (Stand v0.1.16, 20.12.2026)
 
 Diese Datei liest Claude Code beim Start automatisch. Sie fasst alles zusammen, was
 für die Weiterarbeit am **PS-Vita-Port von Zelda: The Minish Cap** nötig ist.
@@ -212,6 +212,22 @@ Prüfregeln vor jeder Version:
   nutzen Kontext 1 (`PORT_WS_TILESET_SCROLL_CTX`), nur in Räumen mit Kachelsatz-Manager.
   Teleport-Prolog: auf dem Host kein weißer Dauerbildschirm (Warp → Fest-Szene, ~100 Frames weiß).
   Neuer Hook `TMC_TRIANGLE_AT=frame[,type2]`.
+
+- 0.1.16: **Verfeinerung (weglassen statt hinzufügen).** Vita-Menü 41 → 29 Zeilen, Seiten
+  Bild & Ton / Komfort / Cheats / System, Pergament-/Stein-Farben, Tastenhinweise + Version im Panel,
+  Meldungen im Hilfetext-Bereich. Fest an (ohne Schalter): Mehrkern-Bildaufbau, Muscheln 9999,
+  Bibliothek, Figuren-Chance, L+R/L+Select; fest aus: L+Kreuz/Kreis, Select-halten-Belegung
+  (`ApplyFixedComfort` in `vita_ui.c`, Bitmaske unverändert). Ezlo-Schalter zusammengelegt,
+  Bildstil nur Scharf/Pixelgenau (alt „Weich“ → Scharf), Bildrate als Auswahl 60/30,
+  Turbo-Regler 2–5 (Config kappte schon immer auf 5), „Rubine auf Maximum“ weg, Teleport eine Zeile,
+  „Alle Herzcontainer“. Bestätigung (2. Druck) bei Laden/Titelbild/Beenden. Randsymbole nur in der
+  GBA-Ansicht (Rand sonst ~27 px, lagen auf Herzen/R-Knopf), Tippzonen bleiben. Leistungsanzeige
+  unten links (~13 px), Turbo als Pille. Einmaliger Start-Hinweis (`hint_seen`).
+  Overlay: deutsch (STATUS/KARTE/ITEMS, `SS_LABEL`), Select wechselt die Seite, 3DS-Einstellungsseiten
+  (SCREEN/DEVELOPER/RANDOMIZER/UPDATE) für `TMC_VITA` ausgebaut. `tmcvita.ini` schreibt nur noch
+  Vita-Schlüssel (3DS-Schalter fest in `port_config_vita.c`). Spielbilder bitgleich (40 Frames),
+  Overlay nur an den Reiter-Beschriftungen anders. Menü auf dem Host nicht gerendert (Stub) →
+  geprüft per PIL-Nachbau.
 
 - LiveArea/Icon (10.12.2026, nach FSE/Formz-Prinzip): `platform/vita/tools/make_keyart.py --rom <rom>
   [--variant A|B|C|all] [--use A] [--sheets <dir>]` rendert Szenen mit `build-host/tmc_host`

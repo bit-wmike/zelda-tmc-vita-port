@@ -47,17 +47,16 @@ extern void Port_Audio_SetMasterVolume(float volume);
 extern void Port_PPU_SetColorCorrection(bool enabled);
 extern bool Port_Config_VitaRearTouch(void);
 extern void Port_Config_SetVitaRearTouch(bool on);
-extern bool Port_Config_VitaSideIcons(void);
-extern void Port_Config_SetVitaSideIcons(bool on);
+extern bool Port_Config_VitaHintSeen(void);
+extern void Port_Config_SetVitaHintSeen(void);
 extern void Port_Config_SetVitaDisplayStyle(int style);
 extern bool Port_Config_VitaFullView(void);
-extern bool Port_Config_VitaRenderThreads(void);
-extern void Port_Config_SetVitaRenderThreads(bool on);
 extern void Port_Config_SetVitaFullView(bool on);
 extern bool Port_Config_VitaHalfRate(void);
 extern void Port_Config_SetVitaHalfRate(bool on);
 extern int Port_Config_Get3DSDisplayStyle(void);
 extern int Port_DebugAction_AreaIsWarpable(unsigned char area);
+extern void Port_SecondScreen_CycleTab(void);
 extern bool Port_Config_AutosaveEnabled(void);
 extern void Port_Config_SetAutosaveEnabled(bool enabled);
 
@@ -73,8 +72,6 @@ static uint64_t sToastUntil;
 
 static bool sCheatHearts, sCheatRupees, sCheatAmmo, sCheatNoclip;
 static int sWarpChoice;
-
-static uint32_t sPrevHeld;
 static uint32_t sOverlay[544 * 960];
 static uint32_t sOverlayTick;
 /* The overlay is a full 960x544 software paint (~25 ms on the Vita). It is
@@ -97,18 +94,19 @@ static int sTouchStartX, sTouchStartY, sTouchX, sTouchY;
 static uint64_t sTouchStartUs;
 static bool sTouchMoved;
 
-static void Toast(const char* text) {
+static void ToastFor(const char* text, uint64_t us) {
     TmcDiag_Logf("[ui] %s\n", text);
     snprintf(sToast, sizeof(sToast), "%s", text);
-    sToastUntil = TmcSys_TimeUs() + 2000000u;
+    sToastUntil = TmcSys_TimeUs() + us;
 }
+static void Toast(const char* text) { ToastFor(text, 2000000u); }
 
 static bool InGame(void) { return gMain.task == TASK_GAME; }
 
 /* ======================================================================
  * Menu model
  * ====================================================================== */
-typedef enum { IT_TOGGLE, IT_CHOICE, IT_ACTION, IT_SLIDER, IT_HEADER } ItemType;
+typedef enum { IT_TOGGLE, IT_CHOICE, IT_ACTION, IT_SLIDER } ItemType;
 
 typedef struct MenuItem {
     ItemType type;
@@ -116,9 +114,10 @@ typedef struct MenuItem {
     const char* help;
     int (*get)(void);                       /* toggle/choice/slider value */
     void (*set)(int value);                 /* toggle/choice/slider */
-    void (*action)(void);                   /* IT_ACTION */
+    void (*action)(void);                   /* IT_ACTION; on IT_CHOICE: Kreuz runs it */
     const char* const* choices;             /* IT_CHOICE labels */
-    int min, max, step;                     /* IT_CHOICE count via max, IT_SLIDER range */
+    int min, max, step;                     /* IT_CHOICE count via max, IT_SLIDER range;
+                                               IT_ACTION: step 1 = needs a second press */
     bool needsGame;                         /* only in gameplay */
 } MenuItem;
 
@@ -129,9 +128,10 @@ typedef struct MenuTab {
 } MenuTab;
 
 /* ---- getters / setters ---- */
-static const char* const kStyleNames[] = { "Weich", "Scharf", "Pixelgenau (3x)" };
-static int GetStyle(void) { return Port_Config_Get3DSDisplayStyle(); }
-static void SetStyle(int v) { Port_Config_SetVitaDisplayStyle(v); }
+/* Bildstil: index 0 (plain bilinear, "Weich") was dropped; slot 0 is unused. */
+static const char* const kStyleNames[] = { "Scharf", "Scharf", "Pixelgenau" };
+static int GetStyle(void) { return Port_Config_Get3DSDisplayStyle() == 2 ? 2 : 1; }
+static void SetStyle(int v) { Port_Config_SetVitaDisplayStyle(v == 2 ? 2 : 1); }
 /* One choice for the view: Weitsicht needs Breitbild underneath. */
 static const char* const kViewNames[] = { "GBA", "Breitbild", "Weitsicht" };
 static int GetView(void) {
@@ -142,6 +142,7 @@ static void SetView(int v) {
     Port_Config_SetWidescreenEnabled(v >= 1);
     Port_Config_SetVitaFullView(v == 2);
 }
+static const char* const kRateNames[] = { "60 FPS", "30 FPS" };
 static int GetHalfRate(void) { return Port_Config_VitaHalfRate(); }
 static void SetHalfRate(int v) { Port_Config_SetVitaHalfRate(v != 0); }
 static int GetColor(void) { return Port_Config_GetColorCorrection(); }
@@ -156,13 +157,6 @@ static void SetVolume(int v) {
 }
 static int GetFps(void) { return Port_Config_GetShowFps(); }
 static void SetFps(int v) { Port_Config_SetShowFps(v != 0); }
-static int GetThreads(void) { return Port_Config_VitaRenderThreads(); }
-static void SetThreads(int v) {
-    Port_Config_SetVitaRenderThreads(v != 0);
-    Toast("Wirkt nach dem n\xc3\xa4" "chsten Start");
-}
-static int GetIcons(void) { return Port_Config_VitaSideIcons(); }
-static void SetIcons(int v) { Port_Config_SetVitaSideIcons(v != 0); }
 static int GetRear(void) { return Port_Config_VitaRearTouch(); }
 static void SetRear(int v) { Port_Config_SetVitaRearTouch(v != 0); }
 static int GetTurbo(void) { return (int)Port_Config_GetTurboMultiplier(); }
@@ -181,17 +175,40 @@ static void SetAutosave(int v) { Port_Config_SetAutosaveEnabled(v != 0); }
         Port_Reborn_SetEnabled(feat, v != 0);                                          \
         Port_Config_SetRebornMask(Port_Reborn_GetMask());                              \
     }
-REBORN_ACCESSORS(Shells, REBORN_FEAT_SHELLS_9999)
-REBORN_ACCESSORS(Boots, REBORN_FEAT_EQUIP_LR_BOOTS)
-REBORN_ACCESSORS(Ocarina, REBORN_FEAT_EQUIP_LSELECT_OCARINA)
-REBORN_ACCESSORS(NoEzloResume, REBORN_FEAT_NO_EZLO_ON_RESUME)
-REBORN_ACCESSORS(Library, REBORN_FEAT_LIBRARY_REOPEN)
-REBORN_ACCESSORS(Figurine, REBORN_FEAT_FIGURINE_MIN_RAISED)
-REBORN_ACCESSORS(SkipTut, REBORN_FEAT_SKIP_EZLO_TUTORIALS)
 REBORN_ACCESSORS(Hero, REBORN_FEAT_HERO_MODE)
-REBORN_ACCESSORS(SecondLAB, REBORN_FEAT_SECONDARY_LAB)
-REBORN_ACCESSORS(SelectEquip, REBORN_FEAT_SELECT_HOLD_EQUIP)
 REBORN_ACCESSORS(Analog, REBORN_FEAT_ANALOG_360_MOVEMENT)
+
+/* One switch for both Ezlo comfort features (hint after loading, early tutorials). */
+static int GetEzlo(void) {
+    return Port_Reborn_IsEnabled(REBORN_FEAT_NO_EZLO_ON_RESUME) && Port_Reborn_IsEnabled(REBORN_FEAT_SKIP_EZLO_TUTORIALS);
+}
+static void SetEzlo(int v) {
+    Port_Reborn_SetEnabled(REBORN_FEAT_NO_EZLO_ON_RESUME, v != 0);
+    Port_Reborn_SetEnabled(REBORN_FEAT_SKIP_EZLO_TUTORIALS, v != 0);
+    Port_Config_SetRebornMask(Port_Reborn_GetMask());
+}
+
+/* Comfort features without a real choice are fixed since 0.1.16: always on
+ * (shells 9999, L+R boots, L+Select ocarina, library, figurine chance) or
+ * off (L+Kreuz/Kreis and Select-hold soft-slot paths; the Vita has enough
+ * buttons for the four extra slots). */
+static void ApplyFixedComfort(void) {
+    static const RebornFeature on[] = { REBORN_FEAT_SHELLS_9999, REBORN_FEAT_EQUIP_LR_BOOTS,
+                                        REBORN_FEAT_EQUIP_LSELECT_OCARINA, REBORN_FEAT_LIBRARY_REOPEN,
+                                        REBORN_FEAT_FIGURINE_MIN_RAISED };
+    static const RebornFeature off[] = { REBORN_FEAT_SECONDARY_LAB, REBORN_FEAT_SELECT_HOLD_EQUIP,
+                                         REBORN_FEAT_RUPEE_LIKE_OVERHAUL };
+    for (size_t i = 0; i < sizeof(on) / sizeof(on[0]); ++i) Port_Reborn_SetEnabled(on[i], true);
+    for (size_t i = 0; i < sizeof(off) / sizeof(off[0]); ++i) Port_Reborn_SetEnabled(off[i], false);
+    /* The two Ezlo features share one switch now; a mixed old state
+     * (default before 0.1.16: only the resume hint skipped) becomes "on". */
+    if (Port_Reborn_IsEnabled(REBORN_FEAT_NO_EZLO_ON_RESUME) != Port_Reborn_IsEnabled(REBORN_FEAT_SKIP_EZLO_TUTORIALS)) {
+        Port_Reborn_SetEnabled(REBORN_FEAT_NO_EZLO_ON_RESUME, true);
+        Port_Reborn_SetEnabled(REBORN_FEAT_SKIP_EZLO_TUTORIALS, true);
+    }
+    if (Port_Reborn_GetMask() != Port_Config_GetRebornMask() || !Port_Config_HasRebornMask())
+        Port_Config_SetRebornMask(Port_Reborn_GetMask());
+}
 
 static int GetCHearts(void) { return sCheatHearts; }
 static void SetCHearts(int v) { sCheatHearts = v != 0; }
@@ -206,12 +223,11 @@ static void SetCNoclip(int v) {
 }
 
 static void ActAllItems(void) { Port_DebugAction_GiveAllItems(); Toast("Alle Items erhalten"); }
-static void ActMaxHearts(void) { Port_DebugAction_MaxHearts(); Port_DebugAction_HealFull(); Toast("Herzen maximal"); }
+static void ActMaxHearts(void) { Port_DebugAction_MaxHearts(); Port_DebugAction_HealFull(); Toast("Alle Herzcontainer"); }
 static void ActKinstones(void) { Port_DebugAction_AllKinstones(); Toast("Alle Kinsteine verschmolzen"); }
 static void ActShells(void) { Port_DebugAction_MaxShells(); Toast("Muscheln maximal"); }
 static void ActFigurines(void) { Port_DebugAction_AllFigurines130(); Toast("Alle Figuren"); }
 static void ActMinish(void) { Port_DebugAction_ToggleMinish(); Toast("Gr\xc3\xb6\xc3\x9f" "e gewechselt"); }
-static void ActRupees(void) { Port_DebugAction_MaxRupees(); Toast("Rubine maximal"); }
 
 /* Teleport targets: every area the debug warp accepts. */
 static unsigned char sWarpAreas[256];
@@ -273,47 +289,32 @@ static void ActQuit(void) { sPendingQuit = true; }
 
 #define TOGGLE(label, help, name) { IT_TOGGLE, label, help, Get##name, Set##name, NULL, NULL, 0, 1, 1, false }
 #define TOGGLE_G(label, help, name) { IT_TOGGLE, label, help, Get##name, Set##name, NULL, NULL, 0, 1, 1, true }
+#define CHOICE(label, help, name, names, lo, hi) { IT_CHOICE, label, help, Get##name, Set##name, NULL, names, lo, hi, 1, false }
 #define ACTION(label, help, fn, game) { IT_ACTION, label, help, NULL, NULL, fn, NULL, 0, 0, 0, game }
-#define HEADER(label) { IT_HEADER, label, NULL, NULL, NULL, NULL, NULL, 0, 0, 0, false }
+/* Loses unsaved progress: needs a second press of Kreuz. */
+#define ACTION_CONFIRM(label, help, fn, game) { IT_ACTION, label, help, NULL, NULL, fn, NULL, 0, 0, 1, game }
 
 static const MenuItem kDisplayItems[] = {
-    { IT_CHOICE, "Bildstil", "Scharf: knackige Pixel ohne Flimmern. Pixelgenau: exakt 3-fach.", GetStyle, SetStyle,
-      NULL, kStyleNames, 0, 2, 1, false },
-    { IT_CHOICE, "Ansicht",
-      "GBA: 240x160. Breitbild: mehr Welt links und rechts. Weitsicht: bis 400x240 (ganze R\xc3\xa4ume), "
-      "immer gleicher Zoom.",
-      GetView, SetView, NULL, kViewNames, 0, 2, 1, false },
-    TOGGLE("Bildrate 30 (konstant)", "Zeichnet jedes zweite Bild: gleichm\xc3\xa4\xc3\x9f" "ige 30 FPS. Das Spieltempo "
-           "bleibt in beiden Modi immer gleich.", HalfRate),
+    CHOICE("Ansicht", "GBA: 240x160. Breitbild: mehr Welt links und rechts. Weitsicht: ganze R\xc3\xa4ume "
+           "bis 400x240, immer gleicher Zoom.", View, kViewNames, 0, 2),
+    CHOICE("Bildstil", "Scharf: f\xc3\xbcllt die Bildh\xc3\xb6he, ohne Flimmern. Pixelgenau: ganzzahlig "
+           "vergr\xc3\xb6\xc3\x9f" "ert, mit Rand.", Style, kStyleNames, 1, 2),
+    CHOICE("Bildrate", "30 FPS: gleichm\xc3\xa4\xc3\x9f" "ig, falls 60 nicht gehalten werden. "
+           "Das Spieltempo bleibt immer gleich.", HalfRate, kRateNames, 0, 1),
     TOGGLE("GBA-Farbkorrektur", "Farben wie auf dem GBA-Bildschirm (etwas blasser).", Color),
     { IT_SLIDER, "Lautst\xc3\xa4rke", NULL, GetVolume, SetVolume, NULL, NULL, 0, 100, 10, false },
-    TOGGLE("Leistungsanzeige", "Kleine Anzeige unten rechts: Bilder pro Sekunde, CPU-Zeit pro Bild "
-           "(Ziel unter 16,7 ms) und Akku.", Fps),
-    TOGGLE("Symbole am Rand", "Kleine Karten- und Men\xc3\xbc-Symbole in den schwarzen R\xc3\xa4ndern (antippbar).",
-           Icons),
-    TOGGLE("Mehrkern-Bildaufbau", "Verteilt den Bildaufbau auf 3 CPU-Kerne. Wirkt nach Neustart.", Threads),
+    TOGGLE("Leistungsanzeige", "Unten links: Bilder pro Sekunde, CPU-Zeit pro Bild (Ziel unter 16,7 ms), "
+           "Akku.", Fps),
 };
 
-static const MenuItem kControlItems[] = {
+static const MenuItem kComfortItems[] = {
+    TOGGLE("360\xc2\xb0-Bewegung mit dem Stick", "Link l\xc3\xa4uft mit dem linken Stick in 32 Richtungen.", Analog),
     TOGGLE("R\xc3\xbc" "ckseiten-Touch", "Oben links/rechts auf der R\xc3\xbc" "ckseite = Zusatz-Item 3/4.", Rear),
-    { IT_SLIDER, "Turbo-Faktor", "Turbo: rechten Stick nach oben halten.", GetTurbo, SetTurbo, NULL, NULL, 2, 8, 1,
+    { IT_SLIDER, "Turbo-Faktor", "Turbo: rechten Stick nach oben halten.", GetTurbo, SetTurbo, NULL, NULL, 2, 5, 1,
       false },
     TOGGLE("Text mit Halten vorspulen", "Kreuz gedr\xc3\xbc" "ckt halten spult Dialoge vor.", HoldText),
-    TOGGLE("Auto-Speichern (5 Min.)", "Speichert alle 5 Minuten den aktiven Spielstand.", Autosave),
-    TOGGLE("360\xc2\xb0 Analog-Bewegung", "Link l\xc3\xa4uft mit dem Stick in 32 Richtungen.", Analog),
-    TOGGLE("L + R: Pegasusstiefel", NULL, Boots),
-    TOGGLE("L + Select: Okarina", NULL, Ocarina),
-    TOGGLE("L + Kreuz/Kreis: Zusatz-Items", "Zusatz-Items wie Dreieck/Viereck \xc3\xbc" "ber L ausl\xc3\xb6sen.", SecondLAB),
-    TOGGLE("Select halten im Men\xc3\xbc = Zusatz-Slot",
-           "Zusatz-Slots belegen: im Pausemen\xc3\xbc ein Item markieren und Dreieck, Viereck oder den rechten Stick "
-           "links/rechts dr\xc3\xbc" "cken. Oder Select halten + Kreuz/Kreis.",
-           SelectEquip),
-    TOGGLE("Muscheln bis 9999", NULL, Shells),
-    TOGGLE("Kein Ezlo-Hinweis nach dem Laden", NULL, NoEzloResume),
-    TOGGLE("Ezlo-Tutorials \xc3\xbc" "berspringen", NULL, SkipTut),
-    TOGGLE("Bibliothek bleibt offen", "Die Bibliothek bleibt nach dem Vierschwert zug\xc3\xa4nglich.", Library),
-    TOGGLE("Bessere Figuren-Chance", NULL, Figurine),
-    TOGGLE("Heldenmodus (doppelter Schaden)", NULL, Hero),
+    TOGGLE("Weniger Ezlo-Hinweise", "Keine Ezlo-Tutorials am Anfang und kein Hinweis nach dem Laden.", Ezlo),
+    TOGGLE("Heldenmodus", "Gegner und Fallen machen doppelten Schaden.", Hero),
 };
 
 static const MenuItem kCheatItems[] = {
@@ -322,34 +323,38 @@ static const MenuItem kCheatItems[] = {
     TOGGLE_G("Unendlich Bomben & Pfeile", NULL, CAmmo),
     TOGGLE_G("Durch W\xc3\xa4nde gehen", "Vorsicht: Man kann in W\xc3\xa4nden h\xc3\xa4ngen bleiben.", CNoclip),
     ACTION("Alle Items geben", "Gibt alle Items und Ausr\xc3\xbcstung.", ActAllItems, true),
-    ACTION("Herzen auf Maximum", NULL, ActMaxHearts, true),
-    ACTION("Rubine auf Maximum", NULL, ActRupees, true),
+    ACTION("Alle Herzcontainer", "20 Herzen, voll aufgef\xc3\xbcllt.", ActMaxHearts, true),
     ACTION("Muscheln auf Maximum", NULL, ActShells, true),
     ACTION("Alle Kinsteine verschmelzen", "Vorsicht: \xc3\xbc" "berspringt viele Nebenaufgaben.", ActKinstones, true),
     ACTION("Alle Figuren", NULL, ActFigurines, true),
-    ACTION("Minish-Gr\xc3\xb6\xc3\x9f" "e umschalten", NULL, ActMinish, true),
-    { IT_CHOICE, "Teleport-Ziel", "Mit links/rechts w\xc3\xa4hlen, darunter teleportieren.", GetWarp, SetWarp, NULL,
-      NULL, 0, 0, 1, true },
-    ACTION("Teleportieren", "Experimentell: Ziel ist der Raum-Anfang des Gebiets.", ActWarp, true),
+    ACTION("Minish-Gr\xc3\xb6\xc3\x9f" "e umschalten", "Vorsicht: Au\xc3\x9f" "erhalb von Portalen kann Link "
+           "festsitzen.", ActMinish, true),
+    { IT_CHOICE, "Teleport", "Ziel mit links/rechts w\xc3\xa4hlen, Kreuz springt hin (zum Anfang des Gebiets).",
+      GetWarp, SetWarp, ActWarp, NULL, 0, 0, 1, true },
 };
 
-static const MenuItem kGameItems[] = {
+static const MenuItem kSystemItems[] = {
     ACTION("Spielstand speichern", "Speichert den aktiven Spielstand (wie im Spiel).", ActSaveGame, true),
+    TOGGLE("Auto-Speichern (5 Min.)", "Speichert alle 5 Minuten den aktiven Spielstand.", Autosave),
     ACTION("Position merken", "Merkt Spielstand und aktuelle Position.", ActQuickSave, true),
-    ACTION("Gemerkte Position laden", "L\xc3\xa4" "dt die zuletzt gemerkte Position.", ActQuickLoad, false),
-    ACTION("Zur\xc3\xbc" "ck zum Titelbild", "Nicht gespeicherter Fortschritt geht verloren.", ActReset, false),
-    ACTION("Beenden", "Nicht gespeicherter Fortschritt geht verloren.", ActQuit, false),
+    ACTION_CONFIRM("Gemerkte Position laden", "L\xc3\xa4" "dt die zuletzt gemerkte Position. "
+                   "Nicht gespeicherter Fortschritt geht verloren.", ActQuickLoad, false),
+    ACTION_CONFIRM("Zur\xc3\xbc" "ck zum Titelbild", "Nicht gespeicherter Fortschritt geht verloren.", ActReset, false),
+    ACTION_CONFIRM("Beenden", "Nicht gespeicherter Fortschritt geht verloren.", ActQuit, false),
 };
 
 static const MenuTab kTabs[] = {
-    { "Anzeige", kDisplayItems, (int)(sizeof(kDisplayItems) / sizeof(kDisplayItems[0])) },
-    { "Steuerung", kControlItems, (int)(sizeof(kControlItems) / sizeof(kControlItems[0])) },
+    { "Bild & Ton", kDisplayItems, (int)(sizeof(kDisplayItems) / sizeof(kDisplayItems[0])) },
+    { "Komfort", kComfortItems, (int)(sizeof(kComfortItems) / sizeof(kComfortItems[0])) },
     { "Cheats", kCheatItems, (int)(sizeof(kCheatItems) / sizeof(kCheatItems[0])) },
-    { "Spiel", kGameItems, (int)(sizeof(kGameItems) / sizeof(kGameItems[0])) },
+    { "System", kSystemItems, (int)(sizeof(kSystemItems) / sizeof(kSystemItems[0])) },
 };
 #define TAB_COUNT ((int)(sizeof(kTabs) / sizeof(kTabs[0])))
 
 static int sTab, sRow, sScroll;
+/* Second-press confirmation for ACTION_CONFIRM items. */
+static const MenuItem* sConfirmItem;
+static uint64_t sConfirmUntil;
 
 static int ItemChoiceCount(const MenuItem* it) {
     if (it->choices == NULL && it->type == IT_CHOICE) return sWarpCount; /* teleport list */
@@ -357,6 +362,7 @@ static int ItemChoiceCount(const MenuItem* it) {
 }
 
 static const char* ItemValueText(const MenuItem* it, char* buf, size_t n) {
+    if (it == sConfirmItem && TmcSys_TimeUs() < sConfirmUntil) return "Sicher? Kreuz";
     switch (it->type) {
         case IT_TOGGLE: return it->get() ? "An" : "Aus";
         case IT_CHOICE:
@@ -402,25 +408,36 @@ static void ItemActivate(const MenuItem* it) {
         Toast("Nur im laufenden Spiel");
         return;
     }
-    if (it->type == IT_ACTION) {
+    if (it->type == IT_ACTION && it->step == 1) {
+        const uint64_t now = TmcSys_TimeUs();
+        if (sConfirmItem != it || now >= sConfirmUntil) {
+            sConfirmItem = it;
+            sConfirmUntil = now + 3000000u;
+            return;
+        }
+        sConfirmItem = NULL;
+    }
+    if (it->action) {
         TmcDiag_Logf("[ui] action: %s\n", it->label);
         it->action();
+    } else {
+        ItemAdjust(it, +1);
     }
-    else ItemAdjust(it, +1);
 }
 
 /* ======================================================================
  * Layout
  * ====================================================================== */
 #define PANEL_X 90
-#define PANEL_Y 34
+#define PANEL_Y 22
 #define PANEL_W 780
-#define PANEL_H 476
+#define PANEL_H 500
 #define TAB_H 44
-#define ROW_H 34
-#define ROWS_VISIBLE 10
+#define ROW_H 32
+#define ROWS_VISIBLE 11
+#define FOOTER_H 30 /* key hints + version, inside the panel */
 static void DrawHelp(const char* help);
-#define LIST_Y (PANEL_Y + TAB_H + 14)
+#define LIST_Y (PANEL_Y + TAB_H + 12)
 
 static void OpenMenu(void) {
     TmcDiag_Logf("[ui] menu open\n");
@@ -532,8 +549,6 @@ static void ApplyCheats(void) {
 
 void TmcVita_OnInputPolled(const TmcInputState* input, uint32_t down) {
     const uint32_t held = input->held;
-    (void)sPrevHeld;
-    sPrevHeld = held;
 
     if (sPendingQuit) {
         sPendingQuit = false;
@@ -579,6 +594,7 @@ void TmcVita_OnInputPolled(const TmcInputState* input, uint32_t down) {
             }
             Port_SecondScreen_MapPan(px * 10.0f, py * 10.0f);
         }
+        if (down & TMC_KEY_SELECT) Port_SecondScreen_CycleTab();
         if (down & TMC_KEY_R) Port_SecondScreen_MapZoom(+1);
         if (down & TMC_KEY_L) Port_SecondScreen_MapZoom(-1);
         if (down || touchEvent || (held & dirs)) sOverlayForce = true;
@@ -601,6 +617,12 @@ void TmcVita_OnInputPolled(const TmcInputState* input, uint32_t down) {
         }
     }
     ApplyCheats();
+    /* First start: tell where the Vita menu and the map live (the edge
+     * symbols are not drawn in the wide views). Once per installation. */
+    if (sMode == UI_NONE && InGame() && !Port_Config_VitaHintSeen()) {
+        Port_Config_SetVitaHintSeen();
+        ToastFor("Start + Select: Vita-Men\xc3\xbc     Rechter Stick \xe2\x86\x93: Karte", 8000000u);
+    }
 }
 
 /* Keys the game itself sees: nothing while a UI is open or closing. */
@@ -616,6 +638,7 @@ int TmcVita_DisplayStyle(void) { return Port_Config_Get3DSDisplayStyle(); }
 
 void TmcVitaUi_Init(void) {
     if (Port_Config_HasRebornMask()) Port_Reborn_ApplyMask(Port_Config_GetRebornMask());
+    ApplyFixedComfort();
     Platform3DS_SetTurboMultiplier(Port_Config_GetTurboMultiplier());
     Port_SecondScreenTheme_Ready();
     Port_SecondScreen_Init();
@@ -649,25 +672,34 @@ bool TmcVita_OverlayCoversGame(void) { return sMode == UI_OVERLAY; }
 /* ======================================================================
  * Drawing (inside the video backend's scene)
  * ====================================================================== */
-#define COL_PANEL 0x10202CF0
-#define COL_TAB 0x203848FF
-#define COL_TAB_ON 0x3C8C50FF
-#define COL_ROW_ON 0x2E6A40FF
-#define COL_TEXT 0xF2EEDCFF
-#define COL_DIM 0x9AA49AFF
-#define COL_ACCENT 0xFFD866FF
-#define COL_HEADER 0x88C8FFFF
+/* Parchment and stone, like the overlay and the game's own menus. */
+#define COL_PANEL 0xEFE4C6FF
+#define COL_FRAME 0x6E6658FF
+#define COL_TAB 0xD8CAA4FF
+#define COL_TAB_ON 0x3F7A3AFF
+#define COL_ROW_ON 0xD6C496FF
+#define COL_ROW_BAR 0xC8962EFF
+#define COL_TEXT 0x34281CFF
+#define COL_TEXT_ON 0xFAF4E2FF
+#define COL_DIM 0x8E7E64FF
+#define COL_ACCENT 0x2F6A2CFF
+#define COL_WARN 0xA8321EFF
+#define COL_HELP 0x5C4630FF
+#define COL_RULE 0xC9B88EFF
+#define COL_PILL 0x1E1810D0
+#define COL_PILL_TEXT 0xF6EFDCFF
 
 static void DrawMenu(void) {
-    TmcGfx_FillRect(0, 0, 960, 544, 0x00000090);
+    TmcGfx_FillRect(0, 0, 960, 544, 0x000000A0);
+    TmcGfx_FillRect(PANEL_X - 4, PANEL_Y - 4, PANEL_W + 8, PANEL_H + 8, COL_FRAME);
     TmcGfx_FillRect(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, COL_PANEL);
     const int tw = PANEL_W / TAB_COUNT;
     for (int t = 0; t < TAB_COUNT; ++t) {
-        TmcGfx_FillRect(PANEL_X + t * tw + 2, PANEL_Y + 2, tw - 4, TAB_H - 4, t == sTab ? COL_TAB_ON : COL_TAB);
+        const bool on = t == sTab;
+        TmcGfx_FillRect(PANEL_X + t * tw + 4, PANEL_Y + 4, tw - 8, TAB_H - 6, on ? COL_TAB_ON : COL_TAB);
         const int w = TmcGfx_TextWidth(1.0f, kTabs[t].title);
-        TmcGfx_Text(PANEL_X + t * tw + (tw - w) / 2, PANEL_Y + 10, 1.0f, COL_TEXT, kTabs[t].title);
+        TmcGfx_Text(PANEL_X + t * tw + (tw - w) / 2, PANEL_Y + 12, 1.0f, on ? COL_TEXT_ON : COL_TEXT, kTabs[t].title);
     }
-    TmcGfx_Text(PANEL_X + 6, PANEL_Y - 28, 0.8f, COL_DIM, "L/R: Seite   Kreuz: w\xc3\xa4hlen   \xe2\x86\x90/\xe2\x86\x92: \xc3\xa4ndern   Kreis: zur\xc3\xbc" "ck");
 
     const MenuTab* tab = &kTabs[sTab];
     char buf[32];
@@ -676,37 +708,54 @@ static void DrawMenu(void) {
         const MenuItem* it = &tab->items[idx];
         const int y = LIST_Y + i * ROW_H;
         const bool sel = idx == sRow;
-        if (sel) TmcGfx_FillRect(PANEL_X + 8, y, PANEL_W - 16, ROW_H - 2, COL_ROW_ON);
+        if (sel) {
+            TmcGfx_FillRect(PANEL_X + 10, y, PANEL_W - 20, ROW_H - 2, COL_ROW_ON);
+            TmcGfx_FillRect(PANEL_X + 10, y, 4, ROW_H - 2, COL_ROW_BAR);
+        }
         const bool disabled = it->needsGame && !InGame();
-        TmcGfx_Text(PANEL_X + 20, y + 6, 0.95f, disabled ? COL_DIM : COL_TEXT, it->label);
+        TmcGfx_Text(PANEL_X + 24, y + 5, 0.95f, disabled ? COL_DIM : COL_TEXT, it->label);
         const char* v = ItemValueText(it, buf, sizeof(buf));
+        const bool confirming = it == sConfirmItem && TmcSys_TimeUs() < sConfirmUntil;
         if (v[0]) {
             const int w = TmcGfx_TextWidth(0.95f, v);
-            const uint32_t c = it->type == IT_TOGGLE && !it->get() ? COL_DIM : COL_ACCENT;
-            if (it->type == IT_CHOICE || it->type == IT_SLIDER)
-                TmcGfx_Text(PANEL_X + PANEL_W - 40 - w - 24, y + 6, 0.95f, c, "\xe2\x97\x80");
-            TmcGfx_Text(PANEL_X + PANEL_W - 40 - w, y + 6, 0.95f, c, v);
-            if (it->type == IT_CHOICE || it->type == IT_SLIDER)
-                TmcGfx_Text(PANEL_X + PANEL_W - 34, y + 6, 0.95f, c, "\xe2\x96\xb6");
+            uint32_t c = it->type == IT_TOGGLE && !it->get() ? COL_DIM : COL_ACCENT;
+            if (confirming) c = COL_WARN;
+            if (disabled) c = COL_DIM;
+            const bool arrows = it->type == IT_CHOICE || it->type == IT_SLIDER;
+            if (arrows) TmcGfx_Text(PANEL_X + PANEL_W - 44 - w - 24, y + 5, 0.95f, c, "\xe2\x97\x80");
+            TmcGfx_Text(PANEL_X + PANEL_W - 44 - w, y + 5, 0.95f, c, v);
+            if (arrows) TmcGfx_Text(PANEL_X + PANEL_W - 38, y + 5, 0.95f, c, "\xe2\x96\xb6");
         } else if (it->type == IT_ACTION) {
-            TmcGfx_Text(PANEL_X + PANEL_W - 60, y + 6, 0.95f, COL_DIM, "\xe2\x96\xb6");
+            TmcGfx_Text(PANEL_X + PANEL_W - 44, y + 5, 0.95f, disabled ? COL_DIM : COL_ACCENT, "\xe2\x96\xb6");
         }
     }
     if (tab->count > ROWS_VISIBLE) {
-        const int barH = (PANEL_H - TAB_H - 70) * ROWS_VISIBLE / tab->count;
-        const int barY = LIST_Y + (PANEL_H - TAB_H - 70 - barH) * sScroll / (tab->count - ROWS_VISIBLE);
+        const int trackH = ROWS_VISIBLE * ROW_H;
+        const int barH = trackH * ROWS_VISIBLE / tab->count;
+        const int barY = LIST_Y + (trackH - barH) * sScroll / (tab->count - ROWS_VISIBLE);
         TmcGfx_FillRect(PANEL_X + PANEL_W - 8, barY, 4, barH, COL_DIM);
     }
     const MenuItem* cur = &tab->items[sRow];
     const char* help = cur->needsGame && !InGame() ? "Nur im laufenden Spiel verf\xc3\xbc" "gbar." : cur->help;
-    if (help) DrawHelp(help);
-    TmcGfx_Text(PANEL_X + PANEL_W - 150, PANEL_Y + PANEL_H + 6, 0.75f, COL_DIM, "Minish Cap Vita " TMC_PORT_VERSION);
+    /* A message from the last action replaces the help text for a moment
+     * (inside the panel, so nothing covers the rows). */
+    const bool toast = sToast[0] && TmcSys_TimeUs() < sToastUntil;
+    if (toast) DrawHelp(sToast);
+    else if (help) DrawHelp(help);
+
+    /* Footer: key hints left, version right, under a thin rule. */
+    const int fy = PANEL_Y + PANEL_H - FOOTER_H;
+    TmcGfx_FillRect(PANEL_X + 10, fy, PANEL_W - 20, 1, COL_RULE);
+    TmcGfx_Text(PANEL_X + 16, fy + 7, 0.75f, COL_DIM,
+                "L/R: Seite   Kreuz: ausw\xc3\xa4hlen   \xe2\x97\x80/\xe2\x96\xb6: \xc3\xa4ndern   Kreis: zur\xc3\xbc" "ck");
+    const char* ver = "Minish Cap Vita " TMC_PORT_VERSION;
+    TmcGfx_Text(PANEL_X + PANEL_W - 16 - TmcGfx_TextWidth(0.75f, ver), fy + 7, 0.75f, COL_DIM, ver);
 }
 
-/* Help line under the list: word-wrapped to the panel width, at most two
- * lines (a longer text is cut at the end of the second line). */
+/* Help text above the footer: word-wrapped to the panel width, at most two
+ * lines (texts are written to fit; a longer one is cut at a word). */
 static void DrawHelp(const char* help) {
-    const int maxW = PANEL_W - 32;
+    const int maxW = PANEL_W - 40;
     const float size = 0.85f;
     char lines[2][256];
     int n = 0;
@@ -722,7 +771,7 @@ static void DrawHelp(const char* help) {
             ++len;
         }
         int take = len;
-        if (p[len] && lastBreak > 0 && n == 0) take = lastBreak;
+        if (p[len] && lastBreak > 0) take = lastBreak;
         memcpy(lines[n], p, (size_t)take);
         lines[n][take] = 0;
         ++n;
@@ -730,47 +779,59 @@ static void DrawHelp(const char* help) {
         while (*p == ' ') ++p;
     }
     const int lineH = 22;
-    int y = PANEL_Y + PANEL_H - 40 - (n - 1) * lineH;
-    for (int i = 0; i < n; ++i, y += lineH) TmcGfx_Text(PANEL_X + 16, y, size, COL_HEADER, lines[i]);
+    int y = PANEL_Y + PANEL_H - FOOTER_H - 8 - n * lineH;
+    for (int i = 0; i < n; ++i, y += lineH) TmcGfx_Text(PANEL_X + 20, y, size, COL_HELP, lines[i]);
 }
 
+/* Touch shortcuts: top left = map, top right = Vita menu. The zones always
+ * work; the symbols are drawn only in the GBA view, the only one whose black
+ * side bars are wide enough (Breitbild/Weitsicht leave ~27 px, the symbols
+ * would cover the hearts and the R button). */
 static void DrawSideIcons(void) {
-    if (!Port_Config_VitaSideIcons() || !InGame()) return;
-    /* Map: a small folded parchment. */
-    TmcGfx_FillRect(10, 12, 32, 26, 0xE8D8A0B0);
-    TmcGfx_FillRect(20, 12, 2, 26, 0xA08850B0);
-    TmcGfx_FillRect(30, 12, 2, 26, 0xA08850B0);
-    TmcGfx_FillRect(14, 22, 6, 6, 0xC04030C0);
-    /* Menu: three bars. */
-    for (int i = 0; i < 3; ++i) TmcGfx_FillRect(960 - 42, 14 + i * 9, 30, 5, 0xE8E8E8B0);
+    if (Port_Config_WidescreenEnabled() || !InGame()) return;
+    /* Map: a folded parchment with a stone edge and a red pin. */
+    TmcGfx_FillRect(9, 11, 34, 28, 0x6E6658C0);
+    TmcGfx_FillRect(11, 13, 30, 24, 0xEFE4C6C8);
+    TmcGfx_FillRect(21, 13, 1, 24, 0xB8A478C8);
+    TmcGfx_FillRect(31, 13, 1, 24, 0xB8A478C8);
+    TmcGfx_FillRect(15, 22, 5, 5, 0xB83A24D0);
+    /* Menu: three parchment bars on stone. */
+    TmcGfx_FillRect(960 - 44, 11, 34, 28, 0x6E6658C0);
+    for (int i = 0; i < 3; ++i) TmcGfx_FillRect(960 - 40, 16 + i * 7, 26, 4, 0xEFE4C6C8);
+}
+
+static void DrawPill(int cx, int y, float size, const char* text) {
+    const int w = TmcGfx_TextWidth(size, text);
+    const int h = (int)(17.0f * size) + 14;
+    TmcGfx_FillRect(cx - w / 2 - 14, y, w + 28, h, COL_PILL);
+    TmcGfx_Text(cx - w / 2, y + 6, size, COL_PILL_TEXT, text);
 }
 
 /* Corner display (menu: Leistungsanzeige): FPS, CPU time per frame and
- * battery, ~13 px high, on a translucent strip in the bottom right corner. */
+ * battery, ~13 px high, on a translucent strip in the bottom LEFT corner
+ * (bottom right holds the game's rupee counter). */
 static void DrawPerfCorner(void) {
     char text[64];
     const int battery = TmcDiag_BatteryPercent();
     int n = snprintf(text, sizeof(text), "%.0f FPS  CPU %.1f ms", Port_PPU_3DS_CurrentFps(), TmcDiag_RecentBusyMs());
     if (battery >= 0 && n < (int)sizeof(text)) snprintf(text + n, sizeof(text) - n, "  Akku %d%%", battery);
-    const float size = 0.62f; /* PGF ~17 px at 1.0 */
+    const float size = 0.76f; /* PGF ~17 px at 1.0 -> ~13 px */
     const int w = TmcGfx_TextWidth(size, text);
-    TmcGfx_FillRect(960 - w - 10, 544 - 17, w + 10, 17, 0x00000070);
-    TmcGfx_Text(960 - w - 5, 544 - 16, size, 0xFFFFFFB0, text);
+    TmcGfx_FillRect(0, 544 - 18, w + 12, 18, 0x00000070);
+    TmcGfx_Text(6, 544 - 17, size, 0xFFFFFFB0, text);
 }
 
 void TmcVita_DrawUi(void) {
     if (sMode == UI_OVERLAY) {
         TmcGfx_DrawPixelsCached(sOverlay, 960, 544, 960, 0, 0, 1.0f, false, 255, sOverlayRepainted);
-        TmcGfx_Text(12, 6, 0.8f, 0x303030FF, "Kreis: zur\xc3\xbc" "ck");
+        /* In the free band under the overlay's tab buttons. */
+        const char* hint = "Kreis: zur\xc3\xbc" "ck     Select: Seite wechseln     L/R: Zoom";
+        TmcGfx_Text((960 - TmcGfx_TextWidth(0.72f, hint)) / 2, 544 - 22, 0.72f, 0x5A4A2AFF, hint);
     } else if (sMode == UI_NONE) {
         DrawSideIcons();
     }
     if (sMode == UI_MENU) DrawMenu();
     if (Port_Config_GetShowFps()) DrawPerfCorner();
-    if (Platform3DS_TurboHeld()) TmcGfx_Text(450, 4, 1.0f, 0xFFFF80FF, "\xe2\x96\xb6\xe2\x96\xb6 Turbo");
-    if (sToast[0] && TmcSys_TimeUs() < sToastUntil) {
-        const int w = TmcGfx_TextWidth(1.0f, sToast);
-        TmcGfx_FillRect((960 - w) / 2 - 16, 490, w + 32, 36, 0x000000C0);
-        TmcGfx_Text((960 - w) / 2, 496, 1.0f, COL_TEXT, sToast);
-    }
+    if (Platform3DS_TurboHeld()) DrawPill(480, 6, 0.85f, "\xe2\x96\xb6\xe2\x96\xb6 Turbo");
+    if (sMode != UI_MENU && sToast[0] && TmcSys_TimeUs() < sToastUntil) DrawPill(480, 488, 1.0f, sToast);
 }

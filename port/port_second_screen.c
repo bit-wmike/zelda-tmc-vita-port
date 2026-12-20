@@ -135,6 +135,14 @@ static const int8_t kDungeonTopFloor[7] = { 2, 3, 3, 5, 2, 7, 5 };
 /*  UI state shared with the tap handler                               */
 /* ------------------------------------------------------------------ */
 
+/* Panel labels: the Vita menu around the overlay is German, so the Vita
+ * build letters the overlay in German too (banner font: A-Z only). */
+#ifdef TMC_VITA
+#define SS_LABEL(en, de) de
+#else
+#define SS_LABEL(en, de) en
+#endif
+
 enum { SS_TAB_MAP = 0, SS_TAB_ITEMS, SS_TAB_QUEST, SS_TAB_SETTINGS };
 
 /* What a tap target does when hit. arg meaning per action: item id,
@@ -1754,7 +1762,7 @@ static int PaintRegion(const SSurf* s, const SecondScreenSnapshot* snap, TargetL
     }
 
     float chip[4];
-    DrawMapChip(s, "BACK", (rx0 + rx1) / 2.0f, ry1 - 12 * u, u, chip);
+    DrawMapChip(s, SS_LABEL("BACK", "KARTE"), (rx0 + rx1) / 2.0f, ry1 - 12 * u, u, chip);
     AddTarget(tl, chip[0], chip[1], chip[2], chip[3], SS_ACT_MAPVIEW, 0);
     /* Anywhere else on the region map goes back too — the same "tap again"
      * gesture that opened it. */
@@ -2039,7 +2047,7 @@ static void PaintQuestPanel(const SSurf* s, const SecondScreenSnapshot* snap, Ta
                                                                 pw, ph, snap);
         if (drawn) {
             float chip[4];
-            DrawMapChip(s, "BACK", (rx0 + rx1) / 2.0f, ry1 - 12 * u, u, chip);
+            DrawMapChip(s, SS_LABEL("BACK", "STATUS"), (rx0 + rx1) / 2.0f, ry1 - 12 * u, u, chip);
             AddTarget(tl, chip[0], chip[1], chip[2], chip[3], SS_ACT_QUESTVIEW, SS_QUEST_MAIN);
             AddTarget(tl, rx0, ry0, rx1, ry1, SS_ACT_QUESTVIEW, SS_QUEST_MAIN);
             return;
@@ -2196,6 +2204,7 @@ static void PaintQuestPanel(const SSurf* s, const SecondScreenSnapshot* snap, Ta
     }
 }
 
+#ifndef TMC_VITA /* Vita: the cog opens the Vita menu (vita_ui.c); no 3DS settings pages. */
 /* ------------------------------------------------------------------ */
 /*  Settings panel                                                     */
 /* ------------------------------------------------------------------ */
@@ -2607,6 +2616,8 @@ static void PaintSettingsPanel(const SSurf* s, const SecondScreenSnapshot* snap,
     }
 }
 
+#endif /* !TMC_VITA: settings panel */
+
 typedef struct LoadStateConfirmationLayout {
     float x0;
     float x1;
@@ -2736,6 +2747,23 @@ static void PaintUnavailableNotice(const SSurf* s, TargetList* tl, float u, int3
                    layout.buttonBottom, "OK", 0, 0, u, ts);
     AddTarget(tl, layout.buttonLeft, layout.buttonTop, layout.buttonRight,
               layout.buttonBottom, SS_ACT_NOTICE_CLOSE, 0);
+}
+#endif
+
+#ifdef TMC_VITA
+bool Port_SecondScreen_3DS_UpdateOpen(void) { return false; }
+
+/* Vita: Select steps through the tabs (Status, Karte, Items) for players
+ * without touch, e.g. on the PS TV. Same side effects as a tab tap. */
+void Port_SecondScreen_CycleTab(void) {
+    static const int kOrder[3] = { SS_TAB_QUEST, SS_TAB_MAP, SS_TAB_ITEMS };
+    UI_LOCK();
+    int i = 0;
+    while (i < 3 && kOrder[i] != sUi.tab) ++i;
+    sUi.tab = kOrder[(i + 1) % 3];
+    sUi.armedRing = 0;
+    sUi.questView = SS_QUEST_MAIN;
+    UI_UNLOCK();
 }
 #endif
 
@@ -3160,8 +3188,8 @@ static void PaintTabBar(const SSurf* s, TargetList* tl, float u, int32_t ts, int
     float x0 = 8 * u, xr = sx0 - 8 * u, gap = 8 * u;
     float bw = (xr - x0 - 2 * gap) / 3.0f;
 
-    DrawTabButton(s, tl, x0, y, x0 + bw, y + bh, "QUEST", activeTab == SS_TAB_QUEST, SS_TAB_QUEST, u, ts);
-    DrawTabButton(s, tl, x0 + bw + gap, y, x0 + 2 * bw + gap, y + bh, "MAP", activeTab == SS_TAB_MAP,
+    DrawTabButton(s, tl, x0, y, x0 + bw, y + bh, SS_LABEL("QUEST", "STATUS"), activeTab == SS_TAB_QUEST, SS_TAB_QUEST, u, ts);
+    DrawTabButton(s, tl, x0 + bw + gap, y, x0 + 2 * bw + gap, y + bh, SS_LABEL("MAP", "KARTE"), activeTab == SS_TAB_MAP,
                   SS_TAB_MAP, u, ts);
     DrawTabButton(s, tl, x0 + 2 * (bw + gap), y, x0 + 3 * bw + 2 * gap, y + bh, "ITEMS",
                   activeTab == SS_TAB_ITEMS, SS_TAB_ITEMS, u, ts);
@@ -3309,7 +3337,11 @@ void Port_SecondScreen_PaintInto(uint32_t* pixels, int width, int height, int st
      * below reads it, so do the quest sub-screens (which draw their own
      * backdrop) and the two places that pick a color to sit on it. */
     SS_MARK_INIT();
+#ifdef TMC_VITA
+    Port_SecondScreenTheme_SetBackdropStyle(SS_BACKDROP_PARCHMENT);
+#else
     Port_SecondScreenTheme_SetBackdropStyle(BackdropStyleCfg());
+#endif
 
     /* The whole surface is the panel's backdrop; panels lay their
      * slab/chips over it. By default that is the pause menu's parchment
@@ -3338,9 +3370,11 @@ void Port_SecondScreen_PaintInto(uint32_t* pixels, int width, int height, int st
         PaintItemsPanel(&s, snap, &tl, mx0, my0, mx1, my1, u, ts, tick, armedRing);
     } else if (tab == SS_TAB_QUEST) {
         PaintQuestPanel(&s, snap, &tl, mx0, my0, mx1, my1, u, ts, tick, questView);
+#ifndef TMC_VITA
     } else if (tab == SS_TAB_SETTINGS) {
         PaintSettingsPanel(&s, snap, &tl, mx0, my0, mx1, my1, u, ts, settingsPage, tick,
                            dumpFlashUntil, loadStateFlashUntil, loadStateResult);
+#endif
     } else if (isDungeon) {
         PaintDungeon(&s, snap, &tl, mx0, my0, mx1, my1, u, ts, tick, returnCfg);
 #ifdef TMC_3DS
@@ -3458,11 +3492,14 @@ void Port_SecondScreen_OnTap(int x, int y, int longPress) {
         return;
     }
 
-#ifdef TMC_3DS
+#if defined(TMC_3DS) && !defined(TMC_VITA)
     if (HandleUpdateTap(hit.action, hit.arg)) return;
 #endif
     switch (hit.action) {
         case SS_ACT_TAB:
+#ifdef TMC_VITA
+            if (hit.arg == SS_TAB_SETTINGS) break; /* the Vita menu replaces it */
+#endif
             UI_LOCK();
             /* Re-tapping the active panel tab returns to the map — the
              * reference's "toggle back" behavior. */
@@ -3472,6 +3509,7 @@ void Port_SecondScreen_OnTap(int x, int y, int longPress) {
             sUi.settingsPage = SS_SETTINGS_ROOT;
             UI_UNLOCK();
             break;
+#ifndef TMC_VITA
         case SS_ACT_SETTINGS_PAGE:
             UI_LOCK();
             if (hit.arg == SS_SETTINGS_RANDOMIZER) {
@@ -3506,6 +3544,7 @@ void Port_SecondScreen_OnTap(int x, int y, int longPress) {
             sUi.loadConfirmActive = 1;
             UI_UNLOCK();
             break;
+#endif
         case SS_ACT_LOAD_CANCEL:
             UI_LOCK();
             sUi.loadConfirmActive = 0;
@@ -3566,6 +3605,7 @@ void Port_SecondScreen_OnTap(int x, int y, int longPress) {
             }
             UI_UNLOCK();
             break;
+#ifndef TMC_VITA
         case SS_ACT_SETTING:
             switch (hit.arg) {
                 case SS_SET_TOP_HUD:
@@ -3663,6 +3703,7 @@ void Port_SecondScreen_OnTap(int x, int y, int longPress) {
                     break;
             }
             break;
+#endif
         case SS_ACT_MAP: {
             /* A tap on the map opens the rectangle under it, from either
              * zoom — the close view shows fewer tiles but they are the same
